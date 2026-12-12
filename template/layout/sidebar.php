@@ -28,7 +28,7 @@
 
                 <!-- Thêm class menu-open nếu muốn mục này mặc định mở sẵn -->
                 <li class="nav-item menu-open">
-                    <a href="#" class="nav-link active">
+                    <a href="#" class="nav-link ">
                         <i class="nav-icon bi bi-book"></i>
                         <p>
                             Quản lý sách
@@ -59,10 +59,29 @@
                 </li>
 
                 <li class="nav-item">
-                    <a href="<?php echo _HOST_URL; ?>/employees.php" class="nav-link">
-                        <i class="nav-icon bi bi-people"></i>
-                        <p>Quản lý nhân viên</p>
+                    <a href="#" class="nav-link ">
+                        <i class="nav-icon bi bi-book"></i>
+                        <p>
+                            Quản lý Nhân Viên
+                            <i class="nav-arrow bi bi-chevron-right"></i>
+                        </p>
                     </a>
+
+                    <ul class="nav nav-treeview">
+                        <li class="nav-item">
+                            <a href="<?php echo _HOST_URL; ?>/index.php?module=employee&action=employees" class="nav-link active">
+                                <i class="nav-icon bi bi-circle"></i>
+                                <p>Thông tin nhân viên</p>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="<?php echo _HOST_URL; ?>/index.php?module=employee&action=employees-account" class="nav-link">
+                                <i class="nav-icon bi bi-circle"></i>
+                                <p>Tài khoản nhân viên</p>
+                            </a>
+                        </li>
+                    </ul>
+
                 </li>
 
                 <li class="nav-item">
