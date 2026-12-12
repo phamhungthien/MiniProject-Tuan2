@@ -1,0 +1,45 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Run PHP (Laragon)",
+            "type": "shell",
+            "command": "D:\\Laragon\\bin\\php\\php-8.3.37-Win32-vs16-x64\\php.exe",
+            "args": [
+                "-S",
+                "localhost:8000"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "isBackground": true,
+            "problemMatcher": [],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "Open PHP Website",
+            "type": "shell",
+            "command": "Start-Process",
+            "args": [
+                "http://localhost:8000/${fileBasename}"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Run PHP and Open Browser",
+            "dependsOn": [
+                "Run PHP (Laragon)",
+                "Open PHP Website"
+            ],
+            "dependsOrder": "sequence",
+            "problemMatcher": [],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        }
+    ]
+}
