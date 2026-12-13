@@ -62,10 +62,9 @@
                         $old_pm  = $rows_pm[0] ?? null;
                         $has_return = getRow("SELECT id FROM phieu_tra WHERE phieu_muon_id = $id");
                         if (($old_pm && $old_pm['trang_thai'] === 'Đã trả') || $has_return > 0) {
-                            if ($trang_thai !== 'Đã trả') {
-                                $error_msg = 'Phiếu mượn này đã được lập phiếu trả! Vui lòng xóa phiếu trả tương ứng nếu muốn chuyển lại trạng thái Đang mượn.';
-                            }
+                            $trang_thai = 'Đã trả';
                         }
+
                         if ($old_pm && $old_pm['trang_thai'] !== 'Đã trả') {
                             $rows_ct = getAll("SELECT sach_id, so_luong FROM chi_tiet_phieu_muon WHERE phieu_muon_id = $id");
                             foreach ($rows_ct as $ct) {
@@ -734,13 +733,17 @@
                 card.className      = 'card border-warning mb-4 shadow';
                 header.className    = 'card-header bg-warning text-dark d-flex align-items-center';
                 actionType.value    = 'edit';
-                btnAddBook.disabled = false;
-                const isReturned = ((item.trang_thai_hien_tai || item.trang_thai || '').trim() === 'Đã trả');
-        
-                document.getElementById('card_trang_thai').disabled = isReturned;
-
+           
                 fields.forEach(el => el.disabled = false);
+                const isReturned = ((item.trang_thai_hien_tai || item.trang_thai || '').trim() === 'Đã trả');
+                document.getElementById('card_trang_thai').disabled = isReturned;
+                btnAddBook.disabled = isReturned;
 
+                if (isReturned) {
+                    document.querySelectorAll('#bookDetailBody select, #bookDetailBody input, #bookDetailBody button')
+                        .forEach(el => el.disabled = true);
+                }
+                
                 btnSave.innerHTML = '<i class="bi bi-save me-1"></i> Lưu thay đổi';
                 btnSave.className = 'btn btn-primary';
             } else if (mode === 'delete') {
