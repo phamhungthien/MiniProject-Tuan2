@@ -672,10 +672,7 @@
         const actionType = document.getElementById('card_action_type');
         const tbody      = document.getElementById('bookDetailBody');
         const fields     = document.querySelectorAll('.editable-field');
-        const isReturned = ((item.trang_thai_hien_tai || item.trang_thai || '').trim() === 'Đã trả');
         
-        document.getElementById('card_trang_thai').disabled = isReturned;
-
         warnBox.classList.add('d-none');
         btnSave.classList.add('d-none');
         btnDelete.classList.add('d-none');
@@ -738,6 +735,10 @@
                 header.className    = 'card-header bg-warning text-dark d-flex align-items-center';
                 actionType.value    = 'edit';
                 btnAddBook.disabled = false;
+                const isReturned = ((item.trang_thai_hien_tai || item.trang_thai || '').trim() === 'Đã trả');
+        
+                document.getElementById('card_trang_thai').disabled = isReturned;
+
                 fields.forEach(el => el.disabled = false);
 
                 btnSave.innerHTML = '<i class="bi bi-save me-1"></i> Lưu thay đổi';
