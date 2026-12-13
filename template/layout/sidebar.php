@@ -85,14 +85,14 @@
                 </li>
 
                 <li class="nav-item">
-                    <a href="<?php echo _HOST_URL; ?>/borrow.php" class="nav-link">
+                    <a href="<?php echo _HOST_URL; ?>/index.php?module=borrowing-slip&action=borrow-books" class="nav-link">
                         <i class="nav-icon bi bi-journal-arrow-up"></i>
                         <p>Phiếu mượn</p>
                     </a>
                 </li>
 
                 <li class="nav-item">
-                    <a href="<?php echo _HOST_URL; ?>/return.php" class="nav-link">
+                    <a href="<?php echo _HOST_URL; ?>/index.php?module=return-book&action=return-books" class="nav-link">
                         <i class="nav-icon bi bi-journal-check"></i>
                         <p>Phiếu trả</p>
                     </a>
