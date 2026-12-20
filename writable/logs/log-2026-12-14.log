@@ -1,0 +1,105 @@
+DEBUG - 2026-12-14 07:47:05 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 07:47:10 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 07:47:57 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 08:10:35 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 08:10:37 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:26:55 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:26:57 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+CRITICAL - 2026-12-14 09:26:57 --> TypeError: count(): Argument #1 ($value) must be of type Countable|array, null given
+[Method: GET, Route: publishers]
+in APPPATH\Views\Categories\index.php on line 171.
+ 1 SYSTEMPATH\View\View.php(238): include()
+ 2 SYSTEMPATH\View\View.php(241): CodeIgniter\View\View->CodeIgniter\View\{closure}()
+ 3 SYSTEMPATH\Common.php(1268): CodeIgniter\View\View->render('categories/index', [], true)
+ 4 APPPATH\Controllers\PublisherController.php(28): view('categories/index', [...])
+ 5 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\PublisherController->index()
+ 6 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\PublisherController))
+ 7 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 8 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+ 9 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+10 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+11 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-14 09:26:57 --> [Caused by] ErrorException: Undefined variable $ds_the_loai
+in APPPATH\Views\Categories\index.php on line 171.
+ 1 APPPATH\Views\Categories\index.php(171): CodeIgniter\Debug\Exceptions->errorHandler(2, 'Undefined variable $ds_the_loai', 'D:\\laragon\\www\\manager-sach\\app\\Views\\Categories\\index.php', 171)
+ 2 SYSTEMPATH\View\View.php(238): include('D:\\laragon\\www\\manager-sach\\app\\Views\\Categories\\index.php')
+ 3 SYSTEMPATH\View\View.php(241): CodeIgniter\View\View->CodeIgniter\View\{closure}()
+ 4 SYSTEMPATH\Common.php(1268): CodeIgniter\View\View->render('categories/index', [], true)
+ 5 APPPATH\Controllers\PublisherController.php(28): view('categories/index', [...])
+ 6 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\PublisherController->index()
+ 7 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\PublisherController))
+ 8 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 9 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+10 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+11 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+12 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+DEBUG - 2026-12-14 09:27:28 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+CRITICAL - 2026-12-14 09:27:28 --> TypeError: count(): Argument #1 ($value) must be of type Countable|array, null given
+[Method: GET, Route: publishers]
+in APPPATH\Views\Categories\index.php on line 171.
+ 1 SYSTEMPATH\View\View.php(238): include()
+ 2 SYSTEMPATH\View\View.php(241): CodeIgniter\View\View->CodeIgniter\View\{closure}()
+ 3 SYSTEMPATH\Common.php(1268): CodeIgniter\View\View->render('categories/index', [], true)
+ 4 APPPATH\Controllers\PublisherController.php(28): view('categories/index', [...])
+ 5 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\PublisherController->index()
+ 6 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\PublisherController))
+ 7 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 8 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+ 9 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+10 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+11 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-14 09:27:28 --> [Caused by] ErrorException: Undefined variable $ds_the_loai
+in APPPATH\Views\Categories\index.php on line 171.
+ 1 APPPATH\Views\Categories\index.php(171): CodeIgniter\Debug\Exceptions->errorHandler(2, 'Undefined variable $ds_the_loai', 'D:\\laragon\\www\\manager-sach\\app\\Views\\Categories\\index.php', 171)
+ 2 SYSTEMPATH\View\View.php(238): include('D:\\laragon\\www\\manager-sach\\app\\Views\\Categories\\index.php')
+ 3 SYSTEMPATH\View\View.php(241): CodeIgniter\View\View->CodeIgniter\View\{closure}()
+ 4 SYSTEMPATH\Common.php(1268): CodeIgniter\View\View->render('categories/index', [], true)
+ 5 APPPATH\Controllers\PublisherController.php(28): view('categories/index', [...])
+ 6 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\PublisherController->index()
+ 7 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\PublisherController))
+ 8 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 9 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+10 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+11 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+12 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+DEBUG - 2026-12-14 09:29:33 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:29:36 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:29:37 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+CRITICAL - 2026-12-14 09:29:43 --> CodeIgniter\Database\Exceptions\DataException: There is no data to update.
+[Method: POST, Route: publishers/handle]
+in SYSTEMPATH\BaseModel.php on line 1057.
+ 1 SYSTEMPATH\BaseModel.php(1057): CodeIgniter\Database\Exceptions\DataException::forEmptyDataset('update')
+ 2 SYSTEMPATH\Model.php(728): CodeIgniter\BaseModel->update([...], [])
+ 3 APPPATH\Controllers\PublisherController.php(62): CodeIgniter\Model->update(1, [...])
+ 4 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\PublisherController->handle()
+ 5 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\PublisherController))
+ 6 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 7 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+ 8 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+ 9 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+10 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+DEBUG - 2026-12-14 09:32:52 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+CRITICAL - 2026-12-14 09:33:11 --> CodeIgniter\Database\Exceptions\DataException: There is no data to update.
+[Method: POST, Route: publishers/handle]
+in SYSTEMPATH\BaseModel.php on line 1057.
+ 1 SYSTEMPATH\BaseModel.php(1057): CodeIgniter\Database\Exceptions\DataException::forEmptyDataset('update')
+ 2 SYSTEMPATH\Model.php(728): CodeIgniter\BaseModel->update([...], [])
+ 3 APPPATH\Controllers\PublisherController.php(62): CodeIgniter\Model->update(1, [...])
+ 4 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\PublisherController->handle()
+ 5 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\PublisherController))
+ 6 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 7 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+ 8 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+ 9 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+10 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+DEBUG - 2026-12-14 09:33:53 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:33:55 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:34:20 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:34:26 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:34:26 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:34:34 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:34:34 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:44:31 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:44:33 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:44:46 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-14 09:44:46 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.

@@ -1,0 +1,498 @@
+DEBUG - 2026-12-17 02:38:57 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 02:39:19 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 02:39:22 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 02:39:25 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 02:39:28 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+CRITICAL - 2026-12-17 07:54:27 --> TypeError: App\Models\AccountModel::getAccount(): Argument #3 ($limit) must be of type int, string given, called in D:\laragon\www\manager-sach\app\Controllers\AccountController.php on line 30
+[Method: GET, Route: accounts]
+in APPPATH\Models\AccountModel.php on line 14.
+ 1 APPPATH\Controllers\AccountController.php(30): App\Models\AccountModel->getAccount('', '', '', 10, 0)
+ 2 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\AccountController->index()
+ 3 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\AccountController))
+ 4 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 5 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+ 6 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+ 7 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+ 8 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+ERROR - 2026-12-17 07:55:29 --> Unknown column 'a.deleted_at' in 'where clause'
+in SYSTEMPATH\Database\MySQLi\Connection.php on line 331.
+ 1 SYSTEMPATH\Database\MySQLi\Connection.php(331): mysqli->query('SELECT COUNT(*) AS `numrows`
+FROM `accounts`
+LEFT JOIN `users` `s` ON `s`.`id` = `a`.`user_id`
+WHERE `a`.`deleted_at` = 0
+AND `s`.`deleted_at` = 0', 0)
+ 2 SYSTEMPATH\Database\BaseConnection.php(928): CodeIgniter\Database\MySQLi\Connection->execute('SELECT COUNT(*) AS `numrows`
+FROM `accounts`
+LEFT JOIN `users` `s` ON `s`.`id` = `a`.`user_id`
+WHERE `a`.`deleted_at` = 0
+AND `s`.`deleted_at` = 0')
+ 3 SYSTEMPATH\Database\BaseConnection.php(845): CodeIgniter\Database\BaseConnection->simpleQuery('SELECT COUNT(*) AS `numrows`
+FROM `accounts`
+LEFT JOIN `users` `s` ON `s`.`id` = `a`.`user_id`
+WHERE `a`.`deleted_at` = 0
+AND `s`.`deleted_at` = 0')
+ 4 SYSTEMPATH\Database\BaseBuilder.php(1745): CodeIgniter\Database\BaseConnection->query('SELECT COUNT(*) AS `numrows`
+FROM `accounts`
+LEFT JOIN `users` `s` ON `s`.`id` = `a`.`user_id`
+WHERE `a`.`deleted_at` = :a.deleted_at:
+AND `s`.`deleted_at` = :s.deleted_at:', [...], false)
+ 5 APPPATH\Models\AccountModel.php(58): CodeIgniter\Database\BaseBuilder->countAllResults()
+ 6 APPPATH\Controllers\AccountController.php(22): App\Models\AccountModel->countAccount('', '', '')
+ 7 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\AccountController->index()
+ 8 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\AccountController))
+ 9 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+10 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+11 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+12 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+13 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-17 07:55:29 --> CodeIgniter\Database\Exceptions\DatabaseException: Unknown column 'a.deleted_at' in 'where clause'
+[Method: GET, Route: accounts]
+in SYSTEMPATH\Database\BaseConnection.php on line 883.
+ 1 SYSTEMPATH\Database\BaseBuilder.php(1745): CodeIgniter\Database\BaseConnection->query('SELECT COUNT(*) AS `numrows`
+FROM `accounts`
+LEFT JOIN `users` `s` ON `s`.`id` = `a`.`user_id`
+WHERE `a`.`deleted_at` = :a.deleted_at:
+AND `s`.`deleted_at` = :s.deleted_at:', [...], false)
+ 2 APPPATH\Models\AccountModel.php(58): CodeIgniter\Database\BaseBuilder->countAllResults()
+ 3 APPPATH\Controllers\AccountController.php(22): App\Models\AccountModel->countAccount('', '', '')
+ 4 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\AccountController->index()
+ 5 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\AccountController))
+ 6 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 7 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+ 8 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+ 9 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+10 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-17 07:55:29 --> [Caused by] CodeIgniter\Database\Exceptions\DatabaseException: Unknown column 'a.deleted_at' in 'where clause'
+in SYSTEMPATH\Database\MySQLi\Connection.php on line 345.
+ 1 SYSTEMPATH\Database\BaseConnection.php(928): CodeIgniter\Database\MySQLi\Connection->execute('SELECT COUNT(*) AS `numrows`
+FROM `accounts`
+LEFT JOIN `users` `s` ON `s`.`id` = `a`.`user_id`
+WHERE `a`.`deleted_at` = 0
+AND `s`.`deleted_at` = 0')
+ 2 SYSTEMPATH\Database\BaseConnection.php(845): CodeIgniter\Database\BaseConnection->simpleQuery('SELECT COUNT(*) AS `numrows`
+FROM `accounts`
+LEFT JOIN `users` `s` ON `s`.`id` = `a`.`user_id`
+WHERE `a`.`deleted_at` = 0
+AND `s`.`deleted_at` = 0')
+ 3 SYSTEMPATH\Database\BaseBuilder.php(1745): CodeIgniter\Database\BaseConnection->query('SELECT COUNT(*) AS `numrows`
+FROM `accounts`
+LEFT JOIN `users` `s` ON `s`.`id` = `a`.`user_id`
+WHERE `a`.`deleted_at` = :a.deleted_at:
+AND `s`.`deleted_at` = :s.deleted_at:', [...], false)
+ 4 APPPATH\Models\AccountModel.php(58): CodeIgniter\Database\BaseBuilder->countAllResults()
+ 5 APPPATH\Controllers\AccountController.php(22): App\Models\AccountModel->countAccount('', '', '')
+ 6 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\AccountController->index()
+ 7 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\AccountController))
+ 8 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 9 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+10 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+11 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+12 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-17 07:55:29 --> [Caused by] mysqli_sql_exception: Unknown column 'a.deleted_at' in 'where clause'
+in SYSTEMPATH\Database\MySQLi\Connection.php on line 331.
+ 1 SYSTEMPATH\Database\MySQLi\Connection.php(331): mysqli->query('SELECT COUNT(*) AS `numrows`
+FROM `accounts`
+LEFT JOIN `users` `s` ON `s`.`id` = `a`.`user_id`
+WHERE `a`.`deleted_at` = 0
+AND `s`.`deleted_at` = 0', 0)
+ 2 SYSTEMPATH\Database\BaseConnection.php(928): CodeIgniter\Database\MySQLi\Connection->execute('SELECT COUNT(*) AS `numrows`
+FROM `accounts`
+LEFT JOIN `users` `s` ON `s`.`id` = `a`.`user_id`
+WHERE `a`.`deleted_at` = 0
+AND `s`.`deleted_at` = 0')
+ 3 SYSTEMPATH\Database\BaseConnection.php(845): CodeIgniter\Database\BaseConnection->simpleQuery('SELECT COUNT(*) AS `numrows`
+FROM `accounts`
+LEFT JOIN `users` `s` ON `s`.`id` = `a`.`user_id`
+WHERE `a`.`deleted_at` = 0
+AND `s`.`deleted_at` = 0')
+ 4 SYSTEMPATH\Database\BaseBuilder.php(1745): CodeIgniter\Database\BaseConnection->query('SELECT COUNT(*) AS `numrows`
+FROM `accounts`
+LEFT JOIN `users` `s` ON `s`.`id` = `a`.`user_id`
+WHERE `a`.`deleted_at` = :a.deleted_at:
+AND `s`.`deleted_at` = :s.deleted_at:', [...], false)
+ 5 APPPATH\Models\AccountModel.php(58): CodeIgniter\Database\BaseBuilder->countAllResults()
+ 6 APPPATH\Controllers\AccountController.php(22): App\Models\AccountModel->countAccount('', '', '')
+ 7 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\AccountController->index()
+ 8 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\AccountController))
+ 9 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+10 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+11 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+12 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+13 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+DEBUG - 2026-12-17 07:59:03 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 07:59:24 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 07:59:27 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 07:59:30 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 07:59:58 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 08:00:05 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 08:04:33 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 08:05:40 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 08:07:26 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 08:17:36 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 08:17:43 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 08:17:50 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 08:18:17 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 08:18:17 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 08:18:30 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 08:18:30 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 08:22:28 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+ERROR - 2026-12-17 09:08:15 --> Unknown column 's.the_loai_id' in 'on clause'
+in SYSTEMPATH\Database\MySQLi\Connection.php on line 331.
+ 1 SYSTEMPATH\Database\MySQLi\Connection.php(331): mysqli->query('SELECT `tl`.*, COUNT(s.id) AS so_dau_sach
+FROM `the_loai_sach` `tl`
+LEFT JOIN `sach` `s` ON `s`.`the_loai_id` = `tl`.`id`
+GROUP BY `tl`.`id`
+ORDER BY `tl`.`id` ASC
+ LIMIT 10', 0)
+ 2 SYSTEMPATH\Database\BaseConnection.php(928): CodeIgniter\Database\MySQLi\Connection->execute('SELECT `tl`.*, COUNT(s.id) AS so_dau_sach
+FROM `the_loai_sach` `tl`
+LEFT JOIN `sach` `s` ON `s`.`the_loai_id` = `tl`.`id`
+GROUP BY `tl`.`id`
+ORDER BY `tl`.`id` ASC
+ LIMIT 10')
+ 3 SYSTEMPATH\Database\BaseConnection.php(845): CodeIgniter\Database\BaseConnection->simpleQuery('SELECT `tl`.*, COUNT(s.id) AS so_dau_sach
+FROM `the_loai_sach` `tl`
+LEFT JOIN `sach` `s` ON `s`.`the_loai_id` = `tl`.`id`
+GROUP BY `tl`.`id`
+ORDER BY `tl`.`id` ASC
+ LIMIT 10')
+ 4 SYSTEMPATH\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `tl`.*, COUNT(s.id) AS so_dau_sach
+FROM `the_loai_sach` `tl`
+LEFT JOIN `sach` `s` ON `s`.`the_loai_id` = `tl`.`id`
+GROUP BY `tl`.`id`
+ORDER BY `tl`.`id` ASC
+ LIMIT 10', [], false)
+ 5 APPPATH\Models\CategoryModel.php(25): CodeIgniter\Database\BaseBuilder->get()
+ 6 APPPATH\Controllers\CategoryController.php(21): App\Models\CategoryModel->getCategoriesWithBookCount('', 10, 0)
+ 7 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\CategoryController->index()
+ 8 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\CategoryController))
+ 9 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+10 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+11 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+12 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+13 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-17 09:08:15 --> CodeIgniter\Database\Exceptions\DatabaseException: Unknown column 's.the_loai_id' in 'on clause'
+[Method: GET, Route: categories]
+in SYSTEMPATH\Database\BaseConnection.php on line 883.
+ 1 SYSTEMPATH\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `tl`.*, COUNT(s.id) AS so_dau_sach
+FROM `the_loai_sach` `tl`
+LEFT JOIN `sach` `s` ON `s`.`the_loai_id` = `tl`.`id`
+GROUP BY `tl`.`id`
+ORDER BY `tl`.`id` ASC
+ LIMIT 10', [], false)
+ 2 APPPATH\Models\CategoryModel.php(25): CodeIgniter\Database\BaseBuilder->get()
+ 3 APPPATH\Controllers\CategoryController.php(21): App\Models\CategoryModel->getCategoriesWithBookCount('', 10, 0)
+ 4 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\CategoryController->index()
+ 5 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\CategoryController))
+ 6 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 7 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+ 8 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+ 9 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+10 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-17 09:08:15 --> [Caused by] CodeIgniter\Database\Exceptions\DatabaseException: Unknown column 's.the_loai_id' in 'on clause'
+in SYSTEMPATH\Database\MySQLi\Connection.php on line 345.
+ 1 SYSTEMPATH\Database\BaseConnection.php(928): CodeIgniter\Database\MySQLi\Connection->execute('SELECT `tl`.*, COUNT(s.id) AS so_dau_sach
+FROM `the_loai_sach` `tl`
+LEFT JOIN `sach` `s` ON `s`.`the_loai_id` = `tl`.`id`
+GROUP BY `tl`.`id`
+ORDER BY `tl`.`id` ASC
+ LIMIT 10')
+ 2 SYSTEMPATH\Database\BaseConnection.php(845): CodeIgniter\Database\BaseConnection->simpleQuery('SELECT `tl`.*, COUNT(s.id) AS so_dau_sach
+FROM `the_loai_sach` `tl`
+LEFT JOIN `sach` `s` ON `s`.`the_loai_id` = `tl`.`id`
+GROUP BY `tl`.`id`
+ORDER BY `tl`.`id` ASC
+ LIMIT 10')
+ 3 SYSTEMPATH\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `tl`.*, COUNT(s.id) AS so_dau_sach
+FROM `the_loai_sach` `tl`
+LEFT JOIN `sach` `s` ON `s`.`the_loai_id` = `tl`.`id`
+GROUP BY `tl`.`id`
+ORDER BY `tl`.`id` ASC
+ LIMIT 10', [], false)
+ 4 APPPATH\Models\CategoryModel.php(25): CodeIgniter\Database\BaseBuilder->get()
+ 5 APPPATH\Controllers\CategoryController.php(21): App\Models\CategoryModel->getCategoriesWithBookCount('', 10, 0)
+ 6 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\CategoryController->index()
+ 7 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\CategoryController))
+ 8 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 9 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+10 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+11 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+12 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-17 09:08:15 --> [Caused by] mysqli_sql_exception: Unknown column 's.the_loai_id' in 'on clause'
+in SYSTEMPATH\Database\MySQLi\Connection.php on line 331.
+ 1 SYSTEMPATH\Database\MySQLi\Connection.php(331): mysqli->query('SELECT `tl`.*, COUNT(s.id) AS so_dau_sach
+FROM `the_loai_sach` `tl`
+LEFT JOIN `sach` `s` ON `s`.`the_loai_id` = `tl`.`id`
+GROUP BY `tl`.`id`
+ORDER BY `tl`.`id` ASC
+ LIMIT 10', 0)
+ 2 SYSTEMPATH\Database\BaseConnection.php(928): CodeIgniter\Database\MySQLi\Connection->execute('SELECT `tl`.*, COUNT(s.id) AS so_dau_sach
+FROM `the_loai_sach` `tl`
+LEFT JOIN `sach` `s` ON `s`.`the_loai_id` = `tl`.`id`
+GROUP BY `tl`.`id`
+ORDER BY `tl`.`id` ASC
+ LIMIT 10')
+ 3 SYSTEMPATH\Database\BaseConnection.php(845): CodeIgniter\Database\BaseConnection->simpleQuery('SELECT `tl`.*, COUNT(s.id) AS so_dau_sach
+FROM `the_loai_sach` `tl`
+LEFT JOIN `sach` `s` ON `s`.`the_loai_id` = `tl`.`id`
+GROUP BY `tl`.`id`
+ORDER BY `tl`.`id` ASC
+ LIMIT 10')
+ 4 SYSTEMPATH\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `tl`.*, COUNT(s.id) AS so_dau_sach
+FROM `the_loai_sach` `tl`
+LEFT JOIN `sach` `s` ON `s`.`the_loai_id` = `tl`.`id`
+GROUP BY `tl`.`id`
+ORDER BY `tl`.`id` ASC
+ LIMIT 10', [], false)
+ 5 APPPATH\Models\CategoryModel.php(25): CodeIgniter\Database\BaseBuilder->get()
+ 6 APPPATH\Controllers\CategoryController.php(21): App\Models\CategoryModel->getCategoriesWithBookCount('', 10, 0)
+ 7 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\CategoryController->index()
+ 8 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\CategoryController))
+ 9 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+10 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+11 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+12 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+13 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+ERROR - 2026-12-17 09:08:22 --> Unknown column 's.the_loai_id' in 'on clause'
+in SYSTEMPATH\Database\MySQLi\Connection.php on line 331.
+ 1 SYSTEMPATH\Database\MySQLi\Connection.php(331): mysqli->query('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10', 0)
+ 2 SYSTEMPATH\Database\BaseConnection.php(928): CodeIgniter\Database\MySQLi\Connection->execute('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10')
+ 3 SYSTEMPATH\Database\BaseConnection.php(845): CodeIgniter\Database\BaseConnection->simpleQuery('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10')
+ 4 SYSTEMPATH\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10', [], false)
+ 5 APPPATH\Models\BookModel.php(60): CodeIgniter\Database\BaseBuilder->get()
+ 6 APPPATH\Controllers\BookController.php(28): App\Models\BookModel->getBooks('', '', '', '', 10, 0)
+ 7 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\BookController->index()
+ 8 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\BookController))
+ 9 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+10 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+11 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+12 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+13 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-17 09:08:22 --> CodeIgniter\Database\Exceptions\DatabaseException: Unknown column 's.the_loai_id' in 'on clause'
+[Method: GET, Route: books]
+in SYSTEMPATH\Database\BaseConnection.php on line 883.
+ 1 SYSTEMPATH\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10', [], false)
+ 2 APPPATH\Models\BookModel.php(60): CodeIgniter\Database\BaseBuilder->get()
+ 3 APPPATH\Controllers\BookController.php(28): App\Models\BookModel->getBooks('', '', '', '', 10, 0)
+ 4 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\BookController->index()
+ 5 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\BookController))
+ 6 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 7 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+ 8 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+ 9 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+10 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-17 09:08:22 --> [Caused by] CodeIgniter\Database\Exceptions\DatabaseException: Unknown column 's.the_loai_id' in 'on clause'
+in SYSTEMPATH\Database\MySQLi\Connection.php on line 345.
+ 1 SYSTEMPATH\Database\BaseConnection.php(928): CodeIgniter\Database\MySQLi\Connection->execute('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10')
+ 2 SYSTEMPATH\Database\BaseConnection.php(845): CodeIgniter\Database\BaseConnection->simpleQuery('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10')
+ 3 SYSTEMPATH\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10', [], false)
+ 4 APPPATH\Models\BookModel.php(60): CodeIgniter\Database\BaseBuilder->get()
+ 5 APPPATH\Controllers\BookController.php(28): App\Models\BookModel->getBooks('', '', '', '', 10, 0)
+ 6 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\BookController->index()
+ 7 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\BookController))
+ 8 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 9 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+10 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+11 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+12 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-17 09:08:22 --> [Caused by] mysqli_sql_exception: Unknown column 's.the_loai_id' in 'on clause'
+in SYSTEMPATH\Database\MySQLi\Connection.php on line 331.
+ 1 SYSTEMPATH\Database\MySQLi\Connection.php(331): mysqli->query('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10', 0)
+ 2 SYSTEMPATH\Database\BaseConnection.php(928): CodeIgniter\Database\MySQLi\Connection->execute('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10')
+ 3 SYSTEMPATH\Database\BaseConnection.php(845): CodeIgniter\Database\BaseConnection->simpleQuery('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10')
+ 4 SYSTEMPATH\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10', [], false)
+ 5 APPPATH\Models\BookModel.php(60): CodeIgniter\Database\BaseBuilder->get()
+ 6 APPPATH\Controllers\BookController.php(28): App\Models\BookModel->getBooks('', '', '', '', 10, 0)
+ 7 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\BookController->index()
+ 8 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\BookController))
+ 9 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+10 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+11 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+12 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+13 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+DEBUG - 2026-12-17 09:08:24 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 09:08:26 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 09:08:28 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 09:39:16 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+ERROR - 2026-12-17 09:39:18 --> Unknown column 's.the_loai_id' in 'on clause'
+in SYSTEMPATH\Database\MySQLi\Connection.php on line 331.
+ 1 SYSTEMPATH\Database\MySQLi\Connection.php(331): mysqli->query('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10', 0)
+ 2 SYSTEMPATH\Database\BaseConnection.php(928): CodeIgniter\Database\MySQLi\Connection->execute('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10')
+ 3 SYSTEMPATH\Database\BaseConnection.php(845): CodeIgniter\Database\BaseConnection->simpleQuery('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10')
+ 4 SYSTEMPATH\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10', [], false)
+ 5 APPPATH\Models\BookModel.php(60): CodeIgniter\Database\BaseBuilder->get()
+ 6 APPPATH\Controllers\BookController.php(32): App\Models\BookModel->getBooks('', '', '', '', 10, 0)
+ 7 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\BookController->index()
+ 8 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\BookController))
+ 9 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+10 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+11 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+12 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+13 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-17 09:39:18 --> CodeIgniter\Database\Exceptions\DatabaseException: Unknown column 's.the_loai_id' in 'on clause'
+[Method: GET, Route: books]
+in SYSTEMPATH\Database\BaseConnection.php on line 883.
+ 1 SYSTEMPATH\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10', [], false)
+ 2 APPPATH\Models\BookModel.php(60): CodeIgniter\Database\BaseBuilder->get()
+ 3 APPPATH\Controllers\BookController.php(32): App\Models\BookModel->getBooks('', '', '', '', 10, 0)
+ 4 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\BookController->index()
+ 5 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\BookController))
+ 6 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 7 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+ 8 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+ 9 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+10 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-17 09:39:18 --> [Caused by] CodeIgniter\Database\Exceptions\DatabaseException: Unknown column 's.the_loai_id' in 'on clause'
+in SYSTEMPATH\Database\MySQLi\Connection.php on line 345.
+ 1 SYSTEMPATH\Database\BaseConnection.php(928): CodeIgniter\Database\MySQLi\Connection->execute('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10')
+ 2 SYSTEMPATH\Database\BaseConnection.php(845): CodeIgniter\Database\BaseConnection->simpleQuery('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10')
+ 3 SYSTEMPATH\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10', [], false)
+ 4 APPPATH\Models\BookModel.php(60): CodeIgniter\Database\BaseBuilder->get()
+ 5 APPPATH\Controllers\BookController.php(32): App\Models\BookModel->getBooks('', '', '', '', 10, 0)
+ 6 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\BookController->index()
+ 7 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\BookController))
+ 8 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 9 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+10 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+11 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+12 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+CRITICAL - 2026-12-17 09:39:18 --> [Caused by] mysqli_sql_exception: Unknown column 's.the_loai_id' in 'on clause'
+in SYSTEMPATH\Database\MySQLi\Connection.php on line 331.
+ 1 SYSTEMPATH\Database\MySQLi\Connection.php(331): mysqli->query('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10', 0)
+ 2 SYSTEMPATH\Database\BaseConnection.php(928): CodeIgniter\Database\MySQLi\Connection->execute('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10')
+ 3 SYSTEMPATH\Database\BaseConnection.php(845): CodeIgniter\Database\BaseConnection->simpleQuery('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10')
+ 4 SYSTEMPATH\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `s`.*, `tl`.`ten_the_loai`, `n`.`ten_nxb`
+FROM `sach` `s`
+LEFT JOIN `the_loai_sach` `tl` ON `s`.`the_loai_id` = `tl`.`id`
+LEFT JOIN `nxb` `n` ON `s`.`nxb_id` = `n`.`id`
+ORDER BY `s`.`id` ASC
+ LIMIT 10', [], false)
+ 5 APPPATH\Models\BookModel.php(60): CodeIgniter\Database\BaseBuilder->get()
+ 6 APPPATH\Controllers\BookController.php(32): App\Models\BookModel->getBooks('', '', '', '', 10, 0)
+ 7 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\BookController->index()
+ 8 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\BookController))
+ 9 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+10 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+11 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+12 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+13 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
+DEBUG - 2026-12-17 09:39:55 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 09:40:07 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 09:40:15 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 09:40:21 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-17 09:40:57 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
