@@ -322,8 +322,16 @@ $items_map   = [];
                             }
                         ?>
                             <tr>
-                                <td class="text-center text-nowrap fw-semibold text-secondary">
-                                    <?= esc($sach['ma_sach'] ?? sprintf('Sach%03d', $sach_id)) ?>
+                                <td class="text-center">
+                                    <?php if (!empty($sach['anh_bia_url'])): ?>
+                                        <img src="<?= esc($sach['anh_bia_url']) ?>" alt="<?= esc($sach['ten_sach']) ?>"
+                                             class="rounded border" style="width: 42px; height: 58px; object-fit: cover;" loading="lazy">
+                                    <?php else: ?>
+                                        <div class="border rounded bg-body-tertiary d-inline-flex align-items-center justify-content-center text-muted"
+                                             style="width: 42px; height: 58px;">
+                                            <i class="bi bi-book"></i>
+                                        </div>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="fw-semibold"><?= esc($sach['ten_sach']) ?></td>
                                 <td><?= esc($sach['tac_gia']) ?></td>

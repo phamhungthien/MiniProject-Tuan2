@@ -13,7 +13,7 @@ class BookModel extends Model
     protected $returnType             = 'array';
     protected $useSoftDeletes         = false;
     protected $useTimestamps          = false;
-    protected $allowedFields          = ['ma_sach', 'ten_sach', 'tac_gia', 'so_luong', 'trang_thai', 'nxb_id', 'deleted_at'];
+    protected $allowedFields          = ['ma_sach', 'ten_sach', 'tac_gia', 'anh_bia', 'so_luong', 'trang_thai', 'nxb_id', 'deleted_at'];
     protected bool $updateOnlyChanged = false;
 
     private function applyFilters(

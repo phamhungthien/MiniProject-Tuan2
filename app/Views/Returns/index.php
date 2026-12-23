@@ -130,7 +130,6 @@ $items_map     = [];
                     <?= csrf_field() ?>
                     <input type="hidden" name="action_type" id="card_action_type" value="edit">
                     <input type="hidden" name="id" id="card_id">
-
                     <div class="row g-3">
                         <!-- Hàng 1: Mã phiếu trả - Phiếu mượn - Ngày trả -->
                         <div class="col-md-2">

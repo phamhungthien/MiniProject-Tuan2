@@ -231,6 +231,7 @@ $items_map     = [];
                             };
                             $isActive    = ($acc['trang_thai'] ?? 'Hoạt động') === 'Hoạt động';
                             $statusBadge = $isActive ? 'bg-success' : 'bg-secondary';
+                            $isSuperAdmin = ($acc['vai_tro'] ?? '') === 'super_admin';
 
                             $items_map[$acc_id] = $acc;
                             if ($form_mode === 'edit' && $form_id > 0 && $acc_id === $form_id) {
@@ -274,10 +275,12 @@ $items_map     = [];
                                             <i class="bi bi-pencil-square"></i>
                                         </button>
 
-                                        <button type="button" class="btn btn-sm btn-danger" title="Xóa mềm"
-                                                data-action="delete" data-id="<?= $acc_id ?>">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
+                                        <?php if (!$isSuperAdmin): ?>
+                                            <button type="button" class="btn btn-sm btn-danger" title="Xóa mềm"
+                                                    data-action="delete" data-id="<?= $acc_id ?>">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
@@ -524,6 +527,9 @@ $jsFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
                 btnSave.className = 'btn btn-success';
             }
         } else if (item) {
+            if (mode === 'delete' && item.vai_tro === 'super_admin') {
+                return;
+            }
             ensureUserOption(userSelect, item.user_id, item.ma_nv, item.ho_ten);
             byId('card_id').value         = item.id;
             byId('card_id_display').value = 'TK' + String(item.id).padStart(3, '0');

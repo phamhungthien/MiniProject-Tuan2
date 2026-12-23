@@ -1,5 +1,12 @@
 <?php
-
+$currentRole = (string) (session()->get('role') ?? '');
+$isAdmin     = in_array($currentRole, ['qtv', 'super_admin'], true);
+$roleLabel   = match ($currentRole) {
+    'super_admin' => 'Super Admin',
+    'qtv'         => 'Quản trị viên',
+    'nv'          => 'Nhân viên',
+    default       => 'Chưa xác định',
+};
 ?>
 <!doctype html>
 <html lang="vi">
@@ -129,7 +136,10 @@
                 </li>
                 <li class="user-footer">
                   <a href="<?= base_url('profile') ?>" class="btn btn-outline-secondary">Hồ sơ</a>
-                  <a href="<?= base_url('logout') ?>" class="btn btn-outline-danger float-end">Đăng xuất</a>
+                  <form method="POST" action="<?= base_url('logout') ?>" class="d-inline float-end">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="btn btn-outline-danger">Đăng xuất</button>
+                  </form>
                 </li>
               </ul>
             </li>

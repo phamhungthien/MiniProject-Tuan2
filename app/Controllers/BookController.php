@@ -7,9 +7,56 @@ use App\Models\BookModel;
 
 class BookController extends BaseController
 {
-    public function index()
+    private function canManageBooks(): bool
     {
-        $model      = new BookModel();
+        return in_array((string) session()->get('role'), ['qtv', 'super_admin'], true);
+    }
+
+    private function getCoverUploadDir(): string
+    {
+        return rtrim(FCPATH, '/\\') . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'books';
+    }
+
+    private function buildCoverUrl(?string $fileName): string
+    {
+        $cleanName = basename(trim((string) $fileName));
+        if ($cleanName === '' || $cleanName === '.' || $cleanName === '..') {
+            return '';
+        }
+
+        return base_url('uploads/books/' . $cleanName);
+    }
+
+    private function deleteCoverFile(?string $fileName): void
+    {
+        $cleanName = basename(trim((string) $fileName));
+        if ($cleanName === '' || $cleanName === '.' || $cleanName === '..') {
+            return;
+        }
+
+        $fullPath = $this->getCoverUploadDir() . DIRECTORY_SEPARATOR . $cleanName;
+        if (is_file($fullPath)) {
+            @unlink($fullPath);
+        }
+    }
+
+    private function formatBookRow(array $sach): array
+    {
+        $sach['id']                  = (int) ($sach['id'] ?? 0);
+        $sach['nxb_id']              = (int) ($sach['nxb_id'] ?? 0);
+        $sach['nxb_deleted']         = (int) ($sach['nxb_deleted'] ?? 0);
+        $sach['so_luong']            = (int) ($sach['so_luong'] ?? 0);
+        $sach['anh_bia']             = (string) ($sach['anh_bia'] ?? '');
+        $sach['anh_bia_url']         = $this->buildCoverUrl($sach['anh_bia']);
+        $sach['trang_thai_hien_tai'] = (($sach['trang_thai'] ?? '') === 'Sách hỏng')
+            ? 'Sách hỏng'
+            : (($sach['so_luong'] <= 0) ? 'Tạm hết' : 'Sẵn sàng');
+
+        return $sach;
+    }
+
+    private function getFilterState(BookModel $model): array
+    {
         $keyword    = trim((string) $this->request->getGet('keyword'));
         $the_loai   = trim((string) $this->request->getGet('the_loai'));
         $nxb        = trim((string) $this->request->getGet('nxb'));
@@ -31,30 +78,63 @@ class BookController extends BaseController
             $page = $total_page;
         }
 
-        $offset        = ($page - 1) * $limit;
-        $ds_sach       = $model->getBooks($keyword, $the_loai, $nxb, $trang_thai, $limit, $offset);
-        $ds_the_loai   = $model->getAllCategories();
-        $ds_nxb        = $model->getAllPublishers();
-        $next_code     = $model->getNextCode();
-        $trashed_count = $model->countTrashedBooks();
-        $is_filtering  = ($the_loai !== '' || $nxb !== '' || $trang_thai !== '');
+        $offset  = ($page - 1) * $limit;
+        $rawList = $model->getBooks($keyword, $the_loai, $nxb, $trang_thai, $limit, $offset);
+        $ds_sach = array_map(fn (array $row): array => $this->formatBookRow($row), $rawList);
 
-        return view('Books/index', [
+        return [
+            'ds_sach'      => $ds_sach,
+            'keyword'      => $keyword,
+            'the_loai'     => $the_loai,
+            'nxb'          => $nxb,
+            'trang_thai'   => $trang_thai,
+            'is_filtering' => ($the_loai !== '' || $nxb !== '' || $trang_thai !== ''),
+            'limit'        => $limit,
+            'total_rows'   => $total_rows,
+            'total_page'   => $total_page,
+            'page'         => $page,
+        ];
+    }
+
+    public function index()
+    {
+        $model = new BookModel();
+        $state = $this->getFilterState($model);
+        
+        return view('Books/index', array_merge($state, [
             'title'         => 'Quản lý sách',
-            'ds_sach'       => $ds_sach,
-            'ds_the_loai'   => $ds_the_loai,
-            'ds_nxb'        => $ds_nxb,
-            'keyword'       => $keyword,
-            'the_loai'      => $the_loai,
-            'nxb'           => $nxb,
-            'trang_thai'    => $trang_thai,
-            'is_filtering'  => $is_filtering,
-            'limit'         => $limit,
-            'total_rows'    => $total_rows,
-            'total_page'    => $total_page,
-            'page'          => $page,
-            'next_code'     => $next_code,
-            'trashed_count' => $trashed_count,
+            'ds_the_loai'   => $model->getAllCategories(),
+            'ds_nxb'        => $model->getAllPublishers(),
+            'next_code'     => $model->getNextCode(),
+            'trashed_count' => $model->countTrashedBooks(),
+            'can_manage'    => $this->canManageBooks(),
+        ]));
+    }
+
+    // API nội bộ trả JSON cho Fetch API lọc sách không reload trang
+    public function filter()
+    {
+        $model = new BookModel();
+        $state = $this->getFilterState($model);
+
+        return $this->response->setJSON([
+            'ok'         => true,
+            'data'       => $state['ds_sach'],
+            'can_manage' => $this->canManageBooks(),
+            'pagination' => [
+                'page'       => $state['page'],
+                'limit'      => $state['limit'],
+                'total_rows' => $state['total_rows'],
+                'total_page' => $state['total_page'],
+                'showing'    => count($state['ds_sach']),
+            ],
+            'filters'    => [
+                'keyword'      => $state['keyword'],
+                'the_loai'     => $state['the_loai'],
+                'nxb'          => $state['nxb'],
+                'trang_thai'   => $state['trang_thai'],
+                'is_filtering' => $state['is_filtering'],
+            ],
         ]);
     }
 
@@ -64,6 +144,8 @@ class BookController extends BaseController
         $postData    = $this->request->getPost();
         $action_type = (string) ($postData['action_type'] ?? '');
         $id          = (int) ($postData['id'] ?? 0);
+
+        $uploadedFileName = null;
 
         try {
             // 1. THÊM MỚI & 2. CHỈNH SỬA
@@ -82,6 +164,7 @@ class BookController extends BaseController
                 $rawNxbId      = trim((string) ($postData['nxb_id'] ?? ''));
                 $rawSoLuong    = trim((string) ($postData['so_luong'] ?? ''));
                 $is_damaged    = (($postData['is_damaged'] ?? '') === '1');
+                $remove_cover  = (($postData['remove_cover'] ?? '') === '1');
 
                 if (!is_array($rawTheLoaiIds)) {
                     $rawTheLoaiIds = [];
@@ -99,27 +182,56 @@ class BookController extends BaseController
                 }
                 $the_loai_ids = array_values(array_unique($the_loai_ids));
 
+                // CI4 Validation Rules
+                $rules = [
+                    'ten_sach' => 'required|max_length[200]',
+                    'tac_gia'  => 'required|max_length[100]',
+                    'nxb_id'   => 'required|is_natural_no_zero',
+                    'so_luong' => 'required|is_natural',
+                ];
+
+                $messages = [
+                    'ten_sach' => [
+                        'required'   => 'Tên sách không được để trống.',
+                        'max_length' => 'Tên sách tối đa 200 ký tự.',
+                    ],
+                    'tac_gia' => [
+                        'required'   => 'Tác giả không được để trống.',
+                        'max_length' => 'Tác giả tối đa 100 ký tự.',
+                    ],
+                    'nxb_id' => [
+                        'required'           => 'Vui lòng chọn nhà xuất bản.',
+                        'is_natural_no_zero' => 'Vui lòng chọn nhà xuất bản hợp lệ.',
+                    ],
+                    'so_luong' => [
+                        'required'   => 'Vui lòng nhập số lượng sách.',
+                        'is_natural' => 'Số lượng sách phải là số nguyên lớn hơn hoặc bằng 0.',
+                    ],
+                ];
+
+                $coverFile      = $this->request->getFile('anh_bia');
+                $hasCoverUpload = ($coverFile !== null && $coverFile->getError() !== UPLOAD_ERR_NO_FILE);
+
+                if ($hasCoverUpload) {
+                    $rules['anh_bia'] = 'uploaded[anh_bia]|max_size[anh_bia,2048]|is_image[anh_bia]|mime_in[anh_bia,image/jpg,image/jpeg,image/png,image/webp]|ext_in[anh_bia,jpg,jpeg,png,webp]';
+                    $messages['anh_bia'] = [
+                        'uploaded' => 'Tải ảnh bìa thất bại (file vượt giới hạn máy chủ hoặc lỗi tải lên).',
+                        'max_size' => 'Ảnh bìa không được vượt quá 2MB.',
+                        'is_image' => 'Tệp tải lên phải là hình ảnh hợp lệ.',
+                        'mime_in'  => 'Chỉ chấp nhận định dạng ảnh JPG, JPEG, PNG hoặc WEBP.',
+                        'ext_in'   => 'Đuôi file ảnh chỉ được là jpg, jpeg, png hoặc webp.',
+                    ];
+                }
+
                 $formErrors = [];
-
-                if ($ten_sach === '') {
-                    $formErrors['ten_sach'] = 'Tên sách không được để trống.';
+                if (!$this->validate($rules, $messages)) {
+                    $formErrors = $this->validator->getErrors();
                 }
 
-                if ($tac_gia === '') {
-                    $formErrors['tac_gia'] = 'Tác giả không được để trống.';
-                }
-
+                // Kiểm tra khóa ngoại NXB & thể loại đang hoạt động
                 $nxb_id = (ctype_digit($rawNxbId) && (int) $rawNxbId > 0) ? (int) $rawNxbId : 0;
-                if ($nxb_id <= 0) {
-                    $formErrors['nxb_id'] = 'Vui lòng chọn nhà xuất bản.';
-                } elseif (!$model->isActivePublisherExists($nxb_id)) {
+                if (!isset($formErrors['nxb_id']) && !$model->isActivePublisherExists($nxb_id)) {
                     $formErrors['nxb_id'] = 'Nhà xuất bản không hợp lệ hoặc đã bị xóa mềm.';
-                }
-
-                if ($rawSoLuong === '') {
-                    $formErrors['so_luong'] = 'Vui lòng nhập số lượng sách.';
-                } elseif (!ctype_digit($rawSoLuong)) {
-                    $formErrors['so_luong'] = 'Số lượng sách phải là số nguyên lớn hơn hoặc bằng 0.';
                 }
 
                 $valid_tl_ids = [];
@@ -141,6 +253,7 @@ class BookController extends BaseController
                         'nxb_id'       => (string) ($postData['nxb_id'] ?? ''),
                         'so_luong'     => (string) ($postData['so_luong'] ?? ''),
                         'is_damaged'   => $is_damaged ? '1' : '0',
+                        'remove_cover' => $remove_cover ? '1' : '0',
                         'the_loai_ids' => array_map('strval', $the_loai_ids),
                     ];
 
@@ -151,9 +264,24 @@ class BookController extends BaseController
                         ->with('form_old', $oldInput);
                 }
 
-                $so_luong = (int) $rawSoLuong;
+                // Xử lý lưu ảnh bìa an toàn
+                $oldCover     = ($action_type === 'edit') ? (string) ($existing['anh_bia'] ?? '') : '';
+                $newCoverName = ($action_type === 'edit' && $oldCover !== '') ? $oldCover : null;
 
-                // Trạng thái 'Sẵn sàng' / 'Tạm hết' tự quyết định theo số lượng, chỉ nhận nút gạt Sách hỏng
+                if ($hasCoverUpload && $coverFile->isValid() && !$coverFile->hasMoved()) {
+                    $uploadDir = $this->getCoverUploadDir();
+                    if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+                        throw new \RuntimeException('Không thể tạo thư mục lưu ảnh bìa.');
+                    }
+
+                    $uploadedFileName = $coverFile->getRandomName();
+                    $coverFile->move($uploadDir, $uploadedFileName);
+                    $newCoverName = $uploadedFileName;
+                } elseif ($action_type === 'edit' && $remove_cover) {
+                    $newCoverName = null;
+                }
+
+                $so_luong   = (int) $rawSoLuong;
                 $trang_thai = $is_damaged
                     ? 'Sách hỏng'
                     : (($so_luong <= 0) ? 'Tạm hết' : 'Sẵn sàng');
@@ -161,6 +289,7 @@ class BookController extends BaseController
                 $data = [
                     'ten_sach'   => $ten_sach,
                     'tac_gia'    => $tac_gia,
+                    'anh_bia'    => $newCoverName,
                     'nxb_id'     => $nxb_id,
                     'so_luong'   => $so_luong,
                     'trang_thai' => $trang_thai,
@@ -175,6 +304,12 @@ class BookController extends BaseController
                 }
 
                 $model->saveBookWithCategories('edit', $id, $data, $valid_tl_ids);
+
+                // Chỉ xóa file cũ sau khi cập nhật DB thành công
+                if ($oldCover !== '' && $oldCover !== (string) $newCoverName) {
+                    $this->deleteCoverFile($oldCover);
+                }
+
                 return redirect()->back()->with('success', 'Cập nhật thông tin sách thành công!');
             }
 
@@ -200,6 +335,10 @@ class BookController extends BaseController
 
             return redirect()->to('/books');
         } catch (\Throwable $e) {
+            if ($uploadedFileName !== null) {
+                $this->deleteCoverFile($uploadedFileName);
+            }
+
             return redirect()->back()->with('error', 'Thao tác không thành công: ' . $e->getMessage());
         }
     }
@@ -229,22 +368,20 @@ class BookController extends BaseController
             $page = $total_page;
         }
 
-        $offset       = ($page - 1) * $limit;
-        $ds_sach      = $model->getTrashedBooks($keyword, $the_loai, $nxb, $trang_thai, $limit, $offset);
-        $ds_the_loai  = $model->getAllCategories(false);
-        $ds_nxb       = $model->getAllPublishers(false);
-        $is_filtering = ($the_loai !== '' || $nxb !== '' || $trang_thai !== '');
+        $offset  = ($page - 1) * $limit;
+        $rawList = $model->getTrashedBooks($keyword, $the_loai, $nxb, $trang_thai, $limit, $offset);
+        $ds_sach = array_map(fn (array $row): array => $this->formatBookRow($row), $rawList);
 
         return view('Books/trash', [
             'title'        => 'Sách đã thu hồi',
             'ds_sach'      => $ds_sach,
-            'ds_the_loai'  => $ds_the_loai,
-            'ds_nxb'       => $ds_nxb,
+            'ds_the_loai'  => $model->getAllCategories(false),
+            'ds_nxb'       => $model->getAllPublishers(false),
             'keyword'      => $keyword,
             'the_loai'     => $the_loai,
             'nxb'          => $nxb,
             'trang_thai'   => $trang_thai,
-            'is_filtering' => $is_filtering,
+            'is_filtering' => ($the_loai !== '' || $nxb !== '' || $trang_thai !== ''),
             'limit'        => $limit,
             'total_rows'   => $total_rows,
             'total_page'   => $total_page,
@@ -271,24 +408,13 @@ class BookController extends BaseController
         }
 
         $queryParams = [];
-        if ($keyword !== '') {
-            $queryParams['keyword'] = $keyword;
-        }
-        if ($the_loai !== '') {
-            $queryParams['the_loai'] = $the_loai;
-        }
-        if ($nxb !== '') {
-            $queryParams['nxb'] = $nxb;
-        }
-        if ($trang_thai !== '') {
-            $queryParams['trang_thai'] = $trang_thai;
-        }
-        if ($limit !== 10) {
-            $queryParams['limit'] = $limit;
-        }
-        if ($page > 1) {
-            $queryParams['page'] = $page;
-        }
+        if ($keyword !== '')    $queryParams['keyword']    = $keyword;
+        if ($the_loai !== '')   $queryParams['the_loai']   = $the_loai;
+        if ($nxb !== '')        $queryParams['nxb']        = $nxb;
+        if ($trang_thai !== '') $queryParams['trang_thai'] = $trang_thai;
+        if ($limit !== 10)      $queryParams['limit']      = $limit;
+        if ($page > 1)          $queryParams['page']       = $page;
+
         $redirectUrl = base_url('books/trash') . (!empty($queryParams) ? '?' . http_build_query($queryParams) : '');
 
         try {
@@ -338,7 +464,7 @@ class BookController extends BaseController
                 return redirect()->to($redirectUrl)->with('error', 'Không thể khôi phục cuốn sách này!');
             }
 
-            // 2. XÓA HẲN (DELETE sach_the_loai & DELETE sach)
+            // 2. XÓA HẲN (DELETE sach_the_loai, DELETE sach & xóa file ảnh bìa)
             $totalBorrowRows = $model->countAllBorrowRecordsByBook($id);
             if ($totalBorrowRows > 0) {
                 $activeSlips = $model->countActiveBorrowSlipsByBook($id);
@@ -360,6 +486,7 @@ class BookController extends BaseController
             }
 
             if ($model->forceDeleteBook($id)) {
+                $this->deleteCoverFile($existing['anh_bia'] ?? '');
                 return redirect()->to($redirectUrl)->with('success', 'Đã xóa hẳn sách "' . $name . '" (' . $code . ') khỏi cơ sở dữ liệu!');
             }
 

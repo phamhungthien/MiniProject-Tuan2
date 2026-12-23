@@ -1,0 +1,54 @@
+DEBUG - 2026-12-22 07:54:24 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+DEBUG - 2026-12-22 07:54:27 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+INFO - 2026-12-22 07:54:47 --> CSRF token verified.
+DEBUG - 2026-12-22 07:54:47 --> Session: Class initialized using 'CodeIgniter\Session\Handlers\FileHandler' driver.
+ERROR - 2026-12-22 07:54:53 --> Error connecting to the database: mysqli_sql_exception: No connection could be made because the target machine actively refused it in D:\laragon\www\manager-sach\system\Database\MySQLi\Connection.php:218
+Stack trace:
+#0 D:\laragon\www\manager-sach\system\Database\MySQLi\Connection.php(218): mysqli->real_connect('localhost', 'root', Object(SensitiveParameterValue), 'manager-book', 3306, '', 0)
+#1 D:\laragon\www\manager-sach\system\Database\BaseConnection.php(549): CodeIgniter\Database\MySQLi\Connection->connect(false)
+#2 D:\laragon\www\manager-sach\system\Database\BaseConnection.php(815): CodeIgniter\Database\BaseConnection->initialize()
+#3 D:\laragon\www\manager-sach\system\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `a`.`id`...', Array, false)
+#4 D:\laragon\www\manager-sach\app\Models\AuthModel.php(25): CodeIgniter\Database\BaseBuilder->get()
+#5 D:\laragon\www\manager-sach\app\Controllers\AuthController.php(53): App\Models\AuthModel->findByUsernameForLogin('admin_an')
+#6 D:\laragon\www\manager-sach\system\CodeIgniter.php(976): App\Controllers\AuthController->attemptLogin()
+#7 D:\laragon\www\manager-sach\system\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\AuthController))
+#8 D:\laragon\www\manager-sach\system\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(NULL, Object(Config\Cache), false)
+#9 D:\laragon\www\manager-sach\system\Boot.php(434): CodeIgniter\CodeIgniter->run()
+#10 D:\laragon\www\manager-sach\system\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+#11 D:\laragon\www\manager-sach\public\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+#12 D:\laragon\www\manager-sach\system\rewrite.php(44): require_once('D:\\laragon\\www\\...')
+#13 {main}
+
+Next CodeIgniter\Database\Exceptions\DatabaseException: No connection could be made because the target machine actively refused it in D:\laragon\www\manager-sach\system\Database\MySQLi\Connection.php:255
+Stack trace:
+#0 D:\laragon\www\manager-sach\system\Database\BaseConnection.php(549): CodeIgniter\Database\MySQLi\Connection->connect(false)
+#1 D:\laragon\www\manager-sach\system\Database\BaseConnection.php(815): CodeIgniter\Database\BaseConnection->initialize()
+#2 D:\laragon\www\manager-sach\system\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `a`.`id`...', Array, false)
+#3 D:\laragon\www\manager-sach\app\Models\AuthModel.php(25): CodeIgniter\Database\BaseBuilder->get()
+#4 D:\laragon\www\manager-sach\app\Controllers\AuthController.php(53): App\Models\AuthModel->findByUsernameForLogin('admin_an')
+#5 D:\laragon\www\manager-sach\system\CodeIgniter.php(976): App\Controllers\AuthController->attemptLogin()
+#6 D:\laragon\www\manager-sach\system\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\AuthController))
+#7 D:\laragon\www\manager-sach\system\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(NULL, Object(Config\Cache), false)
+#8 D:\laragon\www\manager-sach\system\Boot.php(434): CodeIgniter\CodeIgniter->run()
+#9 D:\laragon\www\manager-sach\system\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+#10 D:\laragon\www\manager-sach\public\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+#11 D:\laragon\www\manager-sach\system\rewrite.php(44): require_once('D:\\laragon\\www\\...')
+#12 {main}
+CRITICAL - 2026-12-22 07:54:53 --> CodeIgniter\Database\Exceptions\DatabaseException: Unable to connect to the database.
+Main connection [MySQLi]: No connection could be made because the target machine actively refused it
+[Method: POST, Route: login]
+in SYSTEMPATH\Database\BaseConnection.php on line 600.
+ 1 SYSTEMPATH\Database\BaseConnection.php(815): CodeIgniter\Database\BaseConnection->initialize()
+ 2 SYSTEMPATH\Database\BaseBuilder.php(1661): CodeIgniter\Database\BaseConnection->query('SELECT `a`.`id` AS `account_id`, `a`.`user_id`, `a`.`username`, `a`.`password`, `a`.`trang_thai`, `a`.`deleted_at` AS `acc_deleted_at`, `u`.`ma_nv`, `u`.`ho_ten`, `u`.`email`, `u`.`so_dien_thoai`, `u`.`vai_tro`, `u`.`deleted_at` AS `user_deleted_at`
+FROM `accounts` `a`
+INNER JOIN `users` `u` ON `u`.`id` = `a`.`user_id`
+WHERE `a`.`username` = :a.username:', [...], false)
+ 3 APPPATH\Models\AuthModel.php(25): CodeIgniter\Database\BaseBuilder->get()
+ 4 APPPATH\Controllers\AuthController.php(53): App\Models\AuthModel->findByUsernameForLogin('admin_an')
+ 5 SYSTEMPATH\CodeIgniter.php(976): App\Controllers\AuthController->attemptLogin()
+ 6 SYSTEMPATH\CodeIgniter.php(522): CodeIgniter\CodeIgniter->runController(Object(App\Controllers\AuthController))
+ 7 SYSTEMPATH\CodeIgniter.php(365): CodeIgniter\CodeIgniter->handleRequest(null, Object(Config\Cache), false)
+ 8 SYSTEMPATH\Boot.php(434): CodeIgniter\CodeIgniter->run()
+ 9 SYSTEMPATH\Boot.php(73): CodeIgniter\Boot::runCodeIgniter(Object(CodeIgniter\CodeIgniter))
+10 FCPATH\index.php(59): CodeIgniter\Boot::bootWeb(Object(Config\Paths))
+11 SYSTEMPATH\rewrite.php(44): require_once('D:\\laragon\\www\\manager-sach\\public\\index.php')
