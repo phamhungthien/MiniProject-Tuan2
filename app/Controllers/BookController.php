@@ -4,6 +4,8 @@ namespace App\Controllers;
 
 use App\Controllers\BaseController;
 use App\Models\BookModel;
+use Exception;
+use Throwable;
 
 class BookController extends BaseController
 {
@@ -114,7 +116,8 @@ class BookController extends BaseController
     // API nội bộ trả JSON cho Fetch API lọc sách không reload trang
     public function filter()
     {
-        $model = new BookModel();
+        try{
+            $model = new BookModel();
         $state = $this->getFilterState($model);
 
         return $this->response->setJSON([
@@ -136,6 +139,12 @@ class BookController extends BaseController
                 'is_filtering' => $state['is_filtering'],
             ],
         ]);
+        } catch(\Throwable $e ){
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách sách: ' . $e->getMessage(),
+            ]);
+        }
     }
 
     public function handle()
@@ -344,9 +353,8 @@ class BookController extends BaseController
     }
 
     // DANH SÁCH SÁCH ĐÃ THU HỒI
-    public function trash()
+    private function getTrashFilterState(BookModel $model): array
     {
-        $model      = new BookModel();
         $keyword    = trim((string) $this->request->getGet('keyword'));
         $the_loai   = trim((string) $this->request->getGet('the_loai'));
         $nxb        = trim((string) $this->request->getGet('nxb'));
@@ -372,11 +380,8 @@ class BookController extends BaseController
         $rawList = $model->getTrashedBooks($keyword, $the_loai, $nxb, $trang_thai, $limit, $offset);
         $ds_sach = array_map(fn (array $row): array => $this->formatBookRow($row), $rawList);
 
-        return view('Books/trash', [
-            'title'        => 'Sách đã thu hồi',
+        return [
             'ds_sach'      => $ds_sach,
-            'ds_the_loai'  => $model->getAllCategories(false),
-            'ds_nxb'       => $model->getAllPublishers(false),
             'keyword'      => $keyword,
             'the_loai'     => $the_loai,
             'nxb'          => $nxb,
@@ -386,9 +391,54 @@ class BookController extends BaseController
             'total_rows'   => $total_rows,
             'total_page'   => $total_page,
             'page'         => $page,
-        ]);
+        ];
     }
 
+    // DANH SÁCH SÁCH ĐÃ THU HỒI
+    public function trash()
+    {
+        $model = new BookModel();
+        $state = $this->getTrashFilterState($model);
+
+        return view('Books/trash', array_merge($state, [
+            'title'       => 'Sách đã thu hồi',
+            'ds_the_loai' => $model->getAllCategories(false),
+            'ds_nxb'      => $model->getAllPublishers(false),
+        ]));
+    }
+
+    // API nội bộ trả JSON cho Fetch API lọc sách đã thu hồi không reload trang
+    public function filterTrash()
+    {
+        try {
+            $model = new BookModel();
+            $state = $this->getTrashFilterState($model);
+
+            return $this->response->setJSON([
+                'ok'         => true,
+                'data'       => $state['ds_sach'],
+                'pagination' => [
+                    'page'       => $state['page'],
+                    'limit'      => $state['limit'],
+                    'total_rows' => $state['total_rows'],
+                    'total_page' => $state['total_page'],
+                    'showing'    => count($state['ds_sach']),
+                ],
+                'filters'    => [
+                    'keyword'      => $state['keyword'],
+                    'the_loai'     => $state['the_loai'],
+                    'nxb'          => $state['nxb'],
+                    'trang_thai'   => $state['trang_thai'],
+                    'is_filtering' => $state['is_filtering'],
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách sách đã thu hồi: ' . $e->getMessage(),
+            ]);
+        }
+    }
     // XỬ LÝ KHÔI PHỤC & XÓA HẲN
     public function handleTrash()
     {

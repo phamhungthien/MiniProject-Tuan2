@@ -133,6 +133,95 @@ class CategoryController extends BaseController
             return redirect()->back()->with('error', 'Thao tác không thành công: ' . $e->getMessage());
         }
     }
+    // API lọc & phân trang thể loại sách đang hoạt động (JSON)
+    public function filter()
+    {
+        try {
+            $model   = new CategoryModel();
+            $keyword = trim((string) $this->request->getGet('keyword'));
+
+            $limit = (int) ($this->request->getGet('limit') ?? 10);
+            if (!in_array($limit, [10, 25, 50], true)) {
+                $limit = 10;
+            }
+
+            $total_rows = $model->countCategories($keyword);
+            $total_page = max(1, (int) ceil($total_rows / $limit));
+
+            $page = (int) ($this->request->getGet('page') ?? 1);
+            if ($page < 1) {
+                $page = 1;
+            }
+            if ($page > $total_page) {
+                $page = $total_page;
+            }
+
+            $offset      = ($page - 1) * $limit;
+            $ds_the_loai = $model->getCategoriesWithBookCount($keyword, $limit, $offset);
+
+            return $this->response->setJSON([
+                'ok'         => true,
+                'data'       => $ds_the_loai,
+                'pagination' => [
+                    'page'       => $page,
+                    'limit'      => $limit,
+                    'total_rows' => $total_rows,
+                    'total_page' => $total_page,
+                    'showing'    => count($ds_the_loai),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách thể loại sách: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    // API lọc & phân trang thể loại sách đã thu hồi (JSON)
+    public function filterTrash()
+    {
+        try {
+            $model   = new CategoryModel();
+            $keyword = trim((string) $this->request->getGet('keyword'));
+
+            $limit = (int) ($this->request->getGet('limit') ?? 10);
+            if (!in_array($limit, [10, 25, 50], true)) {
+                $limit = 10;
+            }
+
+            $total_rows = $model->countTrashedCategories($keyword);
+            $total_page = max(1, (int) ceil($total_rows / $limit));
+
+            $page = (int) ($this->request->getGet('page') ?? 1);
+            if ($page < 1) {
+                $page = 1;
+            }
+            if ($page > $total_page) {
+                $page = $total_page;
+            }
+
+            $offset      = ($page - 1) * $limit;
+            $ds_the_loai = $model->getTrashedCategoriesWithBookCount($keyword, $limit, $offset);
+
+            return $this->response->setJSON([
+                'ok'         => true,
+                'data'       => $ds_the_loai,
+                'pagination' => [
+                    'page'       => $page,
+                    'limit'      => $limit,
+                    'total_rows' => $total_rows,
+                    'total_page' => $total_page,
+                    'showing'    => count($ds_the_loai),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách thể loại sách đã thu hồi: ' . $e->getMessage(),
+            ]);
+        }
+    }
 
     // DANH SÁCH THỂ LOẠI SÁCH ĐÃ THU HỒI
     public function trash()

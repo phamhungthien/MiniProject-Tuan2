@@ -125,13 +125,13 @@ $roleLabel   = match ($currentRole) {
             <!--begin::User Menu Dropdown-->
             <li class="nav-item dropdown user-menu">
               <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown">
-                <span class="d-none d-xl-inline"><?= esc(session()->get('fullname') ?? 'Admin') ?></span>
+                <span class="d-none d-xl-inline"><?= esc(session()->get('fullname') ?? 'Người dùng') ?></span>
               </a>
               <ul class="dropdown-menu dropdown-menu-lg dropdown-menu-end">
                 <li class="user-header text-bg-primary">
                   <p>
-                    <?= esc(session()->get('fullname') ?? 'Quản trị viên') ?>
-                    <small>Hệ thống Quản lý Thư viện</small>
+                    <?= esc(session()->get('fullname') ?? 'Người dùng') ?>
+                    <small><?= esc($roleLabel) ?> — Hệ thống Quản lý Thư viện</small>
                   </p>
                 </li>
                 <li class="user-footer">
@@ -167,6 +167,7 @@ $roleLabel   = match ($currentRole) {
                 </a>
               </li>
 
+            <?php if ($isAdmin): ?>
               <li class="nav-item">
                 <a href="<?= base_url('categories') ?>" class="nav-link <?= url_is('categories*') ? 'active' : '' ?>">
                   <i class="nav-icon bi bi-tags"></i>
@@ -194,6 +195,7 @@ $roleLabel   = match ($currentRole) {
                   <p>Tài khoản nhân viên</p>
                 </a>
               </li>
+            <?php endif; ?>
 
               <li class="nav-item">
                 <a href="<?= base_url('borrows') ?>" class="nav-link <?= url_is('borrows*') ? 'active' : '' ?>">

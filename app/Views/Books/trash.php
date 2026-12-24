@@ -17,8 +17,14 @@
 $form_errors = session()->getFlashdata('form_errors') ?? [];
 $form_mode   = (string) (session()->getFlashdata('form_mode') ?? '');
 $form_id     = (int) (session()->getFlashdata('form_id') ?? 0);
+$has_filters = ($keyword !== '' || $is_filtering || ($limit ?? 10) != 10);
 $reopen_item = null;
 $items_map   = [];
+
+$toast_success = session()->getFlashdata('success');
+$toast_error   = session()->getFlashdata('error');
+$toast_msg     = $toast_error ?: $toast_success;
+$toast_class   = $toast_error ? 'text-bg-danger' : 'text-bg-success';
 ?>
 <?= $this->extend('Layouts/admin') ?>
 
@@ -39,29 +45,35 @@ $items_map   = [];
 <div class="app-content">
     <div class="container-fluid">
         <!-- THÔNG BÁO LỖI / THÀNH CÔNG -->
-        <?php if (session()->getFlashdata('error')): ?>
+        <?php if ($toast_error): ?>
             <div class="alert alert-danger alert-dismissible fade show">
-                <?= esc(session()->getFlashdata('error')) ?>
+                <?= esc($toast_error) ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         <?php endif; ?>
 
-        <?php if (session()->getFlashdata('success')): ?>
+        <?php if ($toast_success): ?>
             <div class="alert alert-success alert-dismissible fade show">
-                <?= esc(session()->getFlashdata('success')) ?>
+                <?= esc($toast_success) ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         <?php endif; ?>
 
-        <!-- TÌM KIẾM & BỘ LỌC -->
+        <div class="alert alert-danger alert-dismissible fade show d-none" id="ajaxErrorAlert">
+            <span id="ajaxErrorText"></span>
+            <button type="button" class="btn-close" id="btnCloseAjaxError" aria-label="Đóng"></button>
+        </div>
+
+        <!-- TÌM KIẾM & BỘ LỌC (AJAX) -->
         <div class="card mb-4">
             <div class="card-body">
-                <form method="GET" action="<?= base_url('books/trash') ?>">
+                <form method="GET" action="<?= base_url('books/trash') ?>" id="trashFilterForm">
                     <div class="row g-2 align-items-center">
                         <div class="col-lg-5 col-md-12">
                             <div class="input-group">
-                                <input type="text" name="keyword" class="form-control"
-                                       placeholder="Nhập mã sách, tên sách hoặc tác giả..." value="<?= esc($keyword) ?>">
+                                <input type="text" name="keyword" id="filter_keyword" class="form-control"
+                                       placeholder="Nhập mã sách, tên sách hoặc tác giả..." value="<?= esc($keyword) ?>"
+                                       autocomplete="off">
                                 <button class="btn btn-primary" type="submit">
                                     <i class="bi bi-search"></i> Tìm
                                 </button>
@@ -69,14 +81,14 @@ $items_map   = [];
                         </div>
 
                         <div class="col-lg-2 col-md-4">
-                            <select name="limit" class="form-select" onchange="this.form.submit()" title="Số bản ghi mỗi trang">
+                            <select name="limit" id="filter_limit" class="form-select" title="Số bản ghi mỗi trang">
                                 <option value="10" <?= ($limit ?? 10) == 10 ? 'selected' : '' ?>>10 dòng / trang</option>
                                 <option value="25" <?= ($limit ?? 10) == 25 ? 'selected' : '' ?>>25 dòng / trang</option>
                                 <option value="50" <?= ($limit ?? 10) == 50 ? 'selected' : '' ?>>50 dòng / trang</option>
                             </select>
                         </div>
 
-                        <div class="col-lg-5 col-md-8 d-flex flex-wrap gap-2">
+                        <div class="col-lg-5 col-md-8 d-flex flex-wrap gap-2 align-items-center">
                             <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#filterBox">
                                 <i class="bi bi-funnel"></i> Bộ lọc
                             </button>
@@ -85,11 +97,11 @@ $items_map   = [];
                                 <i class="bi bi-filter-circle"></i> Lọc
                             </button>
 
-                            <?php if ($keyword !== '' || $is_filtering || ($limit ?? 10) != 10): ?>
-                                <a href="<?= base_url('books/trash') ?>" class="btn btn-outline-danger" title="Đặt lại">
-                                    <i class="bi bi-arrow-counterclockwise"></i> Đặt lại
-                                </a>
-                            <?php endif; ?>
+                            <a href="<?= base_url('books/trash') ?>" class="btn btn-outline-danger <?= $has_filters ? '' : 'd-none' ?>" id="btnResetFilter" title="Đặt lại">
+                                <i class="bi bi-arrow-counterclockwise"></i> Đặt lại
+                            </a>
+
+                            <span class="spinner-border spinner-border-sm text-primary d-none ms-1" id="filterSpinner" role="status" aria-hidden="true"></span>
                         </div>
                     </div>
 
@@ -100,14 +112,13 @@ $items_map   = [];
                                     <i class="bi bi-tags"></i> Thể loại sách:
                                 </label>
                                 <div class="d-flex flex-wrap gap-2">
-                                    <input type="radio" class="btn-check" name="the_loai" id="tl_all" value=""
-                                        <?= $the_loai === '' ? 'checked' : '' ?> onchange="this.form.submit()">
+                                    <input type="radio" class="btn-check filter-auto" name="the_loai" id="tl_all" value=""
+                                        <?= $the_loai === '' ? 'checked' : '' ?>>
                                     <label class="btn btn-sm btn-outline-primary" for="tl_all">Tất cả</label>
 
                                     <?php foreach ($ds_the_loai as $tl): ?>
-                                        <input type="radio" class="btn-check" name="the_loai" id="tl_<?= esc($tl['id']) ?>"
-                                            value="<?= esc($tl['id']) ?>" <?= $the_loai == $tl['id'] ? 'checked' : '' ?>
-                                            onchange="this.form.submit()">
+                                        <input type="radio" class="btn-check filter-auto" name="the_loai" id="tl_<?= esc($tl['id']) ?>"
+                                               value="<?= esc($tl['id']) ?>" <?= $the_loai == $tl['id'] ? 'checked' : '' ?>>
                                         <label class="btn btn-sm <?= (int) ($tl['deleted_at'] ?? 0) === 1 ? 'btn-outline-secondary' : 'btn-outline-primary' ?>"
                                                for="tl_<?= esc($tl['id']) ?>">
                                             <?= esc($tl['ten_the_loai']) ?><?= (int) ($tl['deleted_at'] ?? 0) === 1 ? ' (Đã thu hồi)' : '' ?>
@@ -117,10 +128,10 @@ $items_map   = [];
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold d-block mb-2">
+                                <label class="form-label fw-semibold d-block mb-2" for="filter_nxb">
                                     <i class="bi bi-building"></i> Nhà xuất bản:
                                 </label>
-                                <select name="nxb" class="form-select form-select-sm" onchange="this.form.submit()">
+                                <select name="nxb" id="filter_nxb" class="form-select form-select-sm filter-auto">
                                     <option value="">-- Tất cả nhà xuất bản --</option>
                                     <?php foreach ($ds_nxb as $item): ?>
                                         <option value="<?= esc($item['id']) ?>" <?= $nxb == $item['id'] ? 'selected' : '' ?>>
@@ -135,8 +146,8 @@ $items_map   = [];
                                     <i class="bi bi-check2-circle"></i> Trạng thái sách:
                                 </label>
                                 <div class="d-flex flex-wrap gap-2">
-                                    <input type="radio" class="btn-check" name="trang_thai" id="st_all" value=""
-                                        <?= $trang_thai === '' ? 'checked' : '' ?> onchange="this.form.submit()">
+                                    <input type="radio" class="btn-check filter-auto" name="trang_thai" id="st_all" value=""
+                                        <?= $trang_thai === '' ? 'checked' : '' ?>>
                                     <label class="btn btn-sm btn-outline-secondary" for="st_all">Tất cả</label>
 
                                     <?php
@@ -148,9 +159,8 @@ $items_map   = [];
                                     foreach ($status_styles as $st => $btn_class):
                                         $id_st = md5($st);
                                     ?>
-                                        <input type="radio" class="btn-check" name="trang_thai" id="st_<?= $id_st ?>"
-                                            value="<?= esc($st) ?>" <?= $trang_thai === $st ? 'checked' : '' ?>
-                                            onchange="this.form.submit()">
+                                        <input type="radio" class="btn-check filter-auto" name="trang_thai" id="st_<?= $id_st ?>"
+                                               value="<?= esc($st) ?>" <?= $trang_thai === $st ? 'checked' : '' ?>>
                                         <label class="btn btn-sm <?= $btn_class ?>" for="st_<?= $id_st ?>">
                                             <?= esc($st) ?>
                                         </label>
@@ -163,7 +173,7 @@ $items_map   = [];
             </div>
         </div>
 
-        <!-- CARD XEM CHI TIẾT / XÁC NHẬN KHÔI PHỤC / XÓA HẲN (MẶC ĐỊNH ẨN) -->
+        <!-- CARD XEM CHI TIẾT / XÁC NHẬN KHÔI PHỤC / XÓA HẲN -->
         <div class="card border-info mb-4 d-none" id="trashActionCard">
             <div class="card-header bg-info text-white d-flex align-items-center" id="cardHeader">
                 <h5 class="mb-0" id="cardTitle">Thông tin sách đã thu hồi</h5>
@@ -178,50 +188,68 @@ $items_map   = [];
 
                 <div class="alert alert-danger d-none mb-3" id="forceWarningBox">
                     <i class="bi bi-exclamation-octagon-fill me-1"></i>
-                    <strong>Cảnh báo xóa hẳn:</strong> Bản ghi sách và các liên kết thể loại gắn kèm sẽ bị xóa vĩnh viễn khỏi cơ sở dữ liệu và <b>không thể khôi phục</b>!
+                    <strong>Cảnh báo xóa hẳn:</strong> Bản ghi sách, các liên kết thể loại gắn kèm và tệp ảnh bìa (nếu có) sẽ bị xóa vĩnh viễn và <b>không thể khôi phục</b>!
                 </div>
 
                 <div class="alert alert-warning d-none mb-3" id="forceBlockedBox"></div>
 
                 <div class="row g-3">
-                    <div class="col-md-2">
-                        <label class="form-label fw-semibold" for="card_id_display">Mã sách</label>
-                        <input type="text" class="form-control fw-semibold" id="card_id_display" disabled>
+                    <!-- Cột ảnh bìa -->
+                    <div class="col-md-3 col-lg-2 text-center">
+                        <label class="form-label fw-semibold d-block">Ảnh bìa</label>
+                        <div class="border rounded bg-body-tertiary d-flex align-items-center justify-content-center mx-auto overflow-hidden"
+                             style="width: 130px; height: 180px;">
+                            <img id="coverPreviewImg" src="" alt="Ảnh bìa sách" class="w-100 h-100 d-none" style="object-fit: cover;">
+                            <div id="coverPlaceholder" class="text-muted small px-2">
+                                <i class="bi bi-image fs-1 d-block mb-1"></i>
+                                Chưa có ảnh
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold" for="card_ten_sach">Tên sách</label>
-                        <input type="text" class="form-control" id="card_ten_sach" disabled>
-                    </div>
+                    <!-- Cột thông tin chính -->
+                    <div class="col-md-9 col-lg-10">
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold" for="card_id_display">Mã sách</label>
+                                <input type="text" class="form-control fw-semibold" id="card_id_display" disabled>
+                            </div>
 
-                    <div class="col-md-4">
-                        <label class="form-label fw-semibold" for="card_tac_gia">Tác giả</label>
-                        <input type="text" class="form-control" id="card_tac_gia" disabled>
-                    </div>
+                            <div class="col-md-5">
+                                <label class="form-label fw-semibold" for="card_ten_sach">Tên sách</label>
+                                <input type="text" class="form-control" id="card_ten_sach" disabled>
+                            </div>
 
-                    <div class="col-md-5">
-                        <label class="form-label fw-semibold" for="card_nxb">Nhà xuất bản</label>
-                        <input type="text" class="form-control" id="card_nxb" disabled>
-                    </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold" for="card_tac_gia">Tác giả</label>
+                                <input type="text" class="form-control" id="card_tac_gia" disabled>
+                            </div>
 
-                    <div class="col-md-2">
-                        <label class="form-label fw-semibold" for="card_so_luong">Số lượng</label>
-                        <input type="text" class="form-control" id="card_so_luong" disabled>
-                    </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold" for="card_nxb">Nhà xuất bản</label>
+                                <input type="text" class="form-control" id="card_nxb" disabled>
+                            </div>
 
-                    <div class="col-md-2">
-                        <label class="form-label fw-semibold" for="card_trang_thai">Trạng thái</label>
-                        <input type="text" class="form-control" id="card_trang_thai" disabled>
-                    </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-semibold" for="card_so_luong">Số lượng</label>
+                                <input type="text" class="form-control" id="card_so_luong" disabled>
+                            </div>
 
-                    <div class="col-md-3">
-                        <label class="form-label fw-semibold" for="card_borrow_info">Lịch sử mượn/trả</label>
-                        <input type="text" class="form-control" id="card_borrow_info" disabled>
-                    </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold" for="card_trang_thai">Trạng thái</label>
+                                <input type="text" class="form-control" id="card_trang_thai" disabled>
+                            </div>
 
-                    <div class="col-12">
-                        <label class="form-label fw-semibold d-block mb-1">Thể loại gắn kèm</label>
-                        <div class="border rounded p-2 bg-light d-flex flex-wrap gap-1" id="card_the_loai_list"></div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold" for="card_borrow_info">Lịch sử mượn/trả</label>
+                                <input type="text" class="form-control" id="card_borrow_info" disabled>
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold d-block mb-1">Thể loại gắn kèm</label>
+                                <div class="border rounded p-2 bg-body-tertiary d-flex flex-wrap gap-1" id="card_the_loai_list"></div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -229,12 +257,12 @@ $items_map   = [];
                     <?= csrf_field() ?>
                     <input type="hidden" name="action_type" id="card_action_type" value="view">
                     <input type="hidden" name="id" id="card_id" value="">
-                    <input type="hidden" name="return_keyword" value="<?= esc($keyword) ?>">
-                    <input type="hidden" name="return_the_loai" value="<?= esc($the_loai) ?>">
-                    <input type="hidden" name="return_nxb" value="<?= esc($nxb) ?>">
-                    <input type="hidden" name="return_trang_thai" value="<?= esc($trang_thai) ?>">
-                    <input type="hidden" name="return_limit" value="<?= (int) $limit ?>">
-                    <input type="hidden" name="return_page" value="<?= (int) $page ?>">
+                    <input type="hidden" name="return_keyword" id="return_keyword" value="<?= esc($keyword) ?>">
+                    <input type="hidden" name="return_the_loai" id="return_the_loai" value="<?= esc($the_loai) ?>">
+                    <input type="hidden" name="return_nxb" id="return_nxb" value="<?= esc($nxb) ?>">
+                    <input type="hidden" name="return_trang_thai" id="return_trang_thai" value="<?= esc($trang_thai) ?>">
+                    <input type="hidden" name="return_limit" id="return_limit" value="<?= (int) $limit ?>">
+                    <input type="hidden" name="return_page" id="return_page" value="<?= (int) $page ?>">
 
                     <div class="mb-3 d-none" id="confirmForceWrap">
                         <div class="form-check">
@@ -250,11 +278,9 @@ $items_map   = [];
                         <button type="submit" class="btn btn-success d-none" id="btnRestoreCard">
                             <i class="bi bi-arrow-counterclockwise me-1"></i> Xác nhận khôi phục
                         </button>
-
                         <button type="submit" class="btn btn-danger d-none" id="btnForceDeleteCard">
                             <i class="bi bi-trash-fill me-1"></i> Xác nhận xóa hẳn
                         </button>
-
                         <button type="button" class="btn btn-secondary" data-action="close">
                             Hủy / Đóng
                         </button>
@@ -269,6 +295,7 @@ $items_map   = [];
                 <table class="table table-hover table-bordered align-middle mb-0">
                     <thead class="table-light">
                         <tr>
+                            <th class="text-center" width="70">Ảnh</th>
                             <th class="text-center" width="100">Mã sách</th>
                             <th>Tên sách</th>
                             <th>Tác giả</th>
@@ -280,16 +307,12 @@ $items_map   = [];
                             <th class="text-center" width="240">Thao tác</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="trashTableBody">
                         <?php if (empty($ds_sach)): ?>
-                            <tr><td colspan="9" class="text-center py-4 text-muted">Không có cuốn sách nào đã thu hồi.</td></tr>
+                            <tr><td colspan="10" class="text-center py-4 text-muted">Không có cuốn sách nào đã thu hồi.</td></tr>
                         <?php else: foreach ($ds_sach as $sach):
                             $sach_id = (int) $sach['id'];
-                            $trang_thai_hien_tai = ($sach['trang_thai'] === 'Sách hỏng')
-                                ? 'Sách hỏng'
-                                : (((int) $sach['so_luong'] <= 0) ? 'Tạm hết' : 'Sẵn sàng');
-                            $sach['trang_thai_hien_tai'] = $trang_thai_hien_tai;
-
+                            $trang_thai_hien_tai = (string) ($sach['trang_thai_hien_tai'] ?? 'Sẵn sàng');
                             $status_badge = match ($trang_thai_hien_tai) {
                                 'Tạm hết'   => 'bg-warning text-dark',
                                 'Sách hỏng' => 'bg-danger',
@@ -332,6 +355,9 @@ $items_map   = [];
                                             <i class="bi bi-book"></i>
                                         </div>
                                     <?php endif; ?>
+                                </td>
+                                <td class="text-center text-nowrap fw-semibold text-secondary">
+                                    <?= esc($sach['ma_sach'] ?? sprintf('Sach%03d', $sach_id)) ?>
                                 </td>
                                 <td class="fw-semibold"><?= esc($sach['ten_sach']) ?></td>
                                 <td><?= esc($sach['tac_gia']) ?></td>
@@ -377,12 +403,10 @@ $items_map   = [];
                                                 data-action="view" data-id="<?= $sach_id ?>">
                                             <i class="bi bi-eye"></i>
                                         </button>
-
                                         <button type="button" class="btn btn-sm btn-success" title="Khôi phục"
                                                 data-action="restore" data-id="<?= $sach_id ?>">
                                             <i class="bi bi-arrow-counterclockwise me-1"></i> Khôi phục
                                         </button>
-
                                         <button type="button"
                                                 class="btn btn-sm <?= $can_delete ? 'btn-danger' : 'btn-outline-danger' ?>"
                                                 title="<?= $can_delete ? 'Xóa hẳn' : 'Không thể xóa hẳn vì còn ' . $total_rows_ct . ' bản ghi lịch sử mượn/trả' ?>"
@@ -397,273 +421,149 @@ $items_map   = [];
                 </table>
             </div>
 
-            <!-- THANH PHÂN TRANG -->
-            <div class="card-footer d-flex justify-content-between align-items-center">
-                <div class="text-muted small">
+            <!-- PHÂN TRANG -->
+            <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="text-muted small" id="trashPaginationInfo">
                     Hiển thị <b><?= count($ds_sach) ?></b> / <b><?= $total_rows ?></b> quyển sách đã thu hồi (Trang <?= $page ?>/<?= $total_page ?>)
                 </div>
-                <?php if ($total_page >= 1):
-                    $query_params = [];
-                    if ($keyword !== '')      $query_params['keyword']    = $keyword;
-                    if ($the_loai !== '')     $query_params['the_loai']   = $the_loai;
-                    if ($nxb !== '')          $query_params['nxb']        = $nxb;
-                    if ($trang_thai !== '')   $query_params['trang_thai'] = $trang_thai;
-                    if (($limit ?? 10) != 10) $query_params['limit']      = $limit;
-                ?>
                 <nav>
-                    <ul class="pagination pagination-sm mb-0">
+                    <ul class="pagination pagination-sm mb-0" id="trashPaginationNav">
+                        <?php
+                        $query_params = [];
+                        if ($keyword !== '')       $query_params['keyword']    = $keyword;
+                        if ($the_loai !== '')      $query_params['the_loai']   = $the_loai;
+                        if ($nxb !== '')           $query_params['nxb']        = $nxb;
+                        if ($trang_thai !== '')    $query_params['trang_thai'] = $trang_thai;
+                        if (($limit ?? 10) != 10)  $query_params['limit']      = $limit;
+                        ?>
                         <li class="page-item <?= ($page <= 1) ? 'disabled' : '' ?>">
-                            <?php $query_params['page'] = $page - 1; ?>
-                            <a class="page-link" href="<?= base_url('books/trash') . '?' . http_build_query($query_params) ?>">
+                            <?php $query_params['page'] = max(1, $page - 1); ?>
+                            <a class="page-link" href="<?= base_url('books/trash') . '?' . http_build_query($query_params) ?>" data-page="<?= max(1, $page - 1) ?>">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
                         </li>
 
-                        <?php for ($i = 1; $i <= $total_page; $i++):
-                            $query_params['page'] = $i;
-                        ?>
+                        <?php for ($i = 1; $i <= $total_page; $i++): $query_params['page'] = $i; ?>
                             <li class="page-item <?= ($i == $page) ? 'active' : '' ?>">
-                                <a class="page-link" href="<?= base_url('books/trash') . '?' . http_build_query($query_params) ?>">
+                                <a class="page-link" href="<?= base_url('books/trash') . '?' . http_build_query($query_params) ?>" data-page="<?= $i ?>">
                                     <?= $i ?>
                                 </a>
                             </li>
                         <?php endfor; ?>
 
                         <li class="page-item <?= ($page >= $total_page) ? 'disabled' : '' ?>">
-                            <?php $query_params['page'] = $page + 1; ?>
-                            <a class="page-link" href="<?= base_url('books/trash') . '?' . http_build_query($query_params) ?>">
+                            <?php $query_params['page'] = min($total_page, $page + 1); ?>
+                            <a class="page-link" href="<?= base_url('books/trash') . '?' . http_build_query($query_params) ?>" data-page="<?= min($total_page, $page + 1) ?>">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
                         </li>
                     </ul>
                 </nav>
-                <?php endif; ?>
             </div>
         </div>
     </div>
 </div>
 
+<!-- MODAL XÁC NHẬN KHÔI PHỤC -->
+<div class="modal fade" id="confirmRestoreModal" tabindex="-1" aria-labelledby="confirmRestoreLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-success">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title" id="confirmRestoreLabel">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i> Xác nhận khôi phục sách
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Bạn có chắc chắn muốn khôi phục cuốn sách sau về danh sách đang hoạt động?</p>
+                <div class="border rounded bg-body-tertiary p-2 small">
+                    <div><span class="text-muted">Mã sách:</span> <strong id="modal_restore_ma_sach">-</strong></div>
+                    <div><span class="text-muted">Tên sách:</span> <strong id="modal_restore_ten_sach">-</strong></div>
+                    <div><span class="text-muted">Tác giả:</span> <strong id="modal_restore_tac_gia">-</strong></div>
+                    <div><span class="text-muted">Nhà xuất bản:</span> <strong id="modal_restore_nxb">-</strong></div>
+                    <div><span class="text-muted">Số lượng:</span> <strong id="modal_restore_so_luong">-</strong></div>
+                    <div class="mt-1">
+                        <span class="text-muted">Trạng thái:</span>
+                        <span class="badge bg-success" id="modal_restore_trang_thai">-</span>
+                    </div>
+                </div>
+                <div class="form-text text-warning-emphasis mt-2 d-none" id="modal_restore_relation_note"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-success" id="btnConfirmFinalRestore">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i> Đồng ý khôi phục
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL XÁC NHẬN XÓA HẲN -->
+<div class="modal fade" id="confirmForceDeleteModal" tabindex="-1" aria-labelledby="confirmForceDeleteLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-danger">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="confirmForceDeleteLabel">
+                    <i class="bi bi-exclamation-octagon-fill me-1"></i> Xác nhận xóa vĩnh viễn
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2 text-danger fw-semibold">Thao tác này không thể hoàn tác! Bản ghi sách, liên kết thể loại và ảnh bìa sẽ bị xóa vĩnh viễn:</p>
+                <div class="border rounded bg-body-tertiary p-2 small">
+                    <div><span class="text-muted">Mã sách:</span> <strong id="modal_force_ma_sach">-</strong></div>
+                    <div><span class="text-muted">Tên sách:</span> <strong id="modal_force_ten_sach">-</strong></div>
+                    <div><span class="text-muted">Tác giả:</span> <strong id="modal_force_tac_gia">-</strong></div>
+                    <div><span class="text-muted">Nhà xuất bản:</span> <strong id="modal_force_nxb">-</strong></div>
+                    <div><span class="text-muted">Số lượng:</span> <strong id="modal_force_so_luong">-</strong></div>
+                    <div class="mt-1">
+                        <span class="text-muted">Trạng thái:</span>
+                        <span class="badge bg-success" id="modal_force_trang_thai">-</span>
+                    </div>
+                    <div class="mt-1">
+                        <span class="text-muted">Lịch sử mượn:</span>
+                        <span class="badge bg-secondary" id="modal_force_borrow_info">0 phiếu mượn</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-danger" id="btnConfirmFinalForce">
+                    <i class="bi bi-trash-fill me-1"></i> Đồng ý xóa hẳn
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TOAST THÔNG BÁO -->
+<?php if ($toast_msg): ?>
+<div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080;">
+    <div id="flashToast" class="toast align-items-center <?= $toast_class ?> border-0" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body"><?= esc($toast_msg) ?></div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Đóng"></button>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <?php
 $jsFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;
+$trashConfig = [
+    'filterUrl'  => base_url('books/trash/filter'),
+    'pageUrl'    => base_url('books/trash'),
+    'loginUrl'   => base_url('login'),
+    'items'      => (object) $items_map,
+    'formMode'   => $form_mode,
+    'formId'     => $form_id,
+    'formErrors' => (object) $form_errors,
+    'reopenItem' => $reopen_item,
+];
 ?>
 <script>
-(() => {
-    const byId               = (id) => document.getElementById(id);
-    const ITEMS_MAP          = <?= json_encode((object) $items_map, $jsFlags) ?: '{}' ?>;
-    const SERVER_FORM_MODE   = <?= json_encode($form_mode, $jsFlags) ?>;
-    const SERVER_FORM_ID     = <?= (int) $form_id ?>;
-    const SERVER_FORM_ERRORS = <?= json_encode((object) $form_errors, $jsFlags) ?: '{}' ?>;
-    const SERVER_REOPEN_ITEM = <?= json_encode($reopen_item, $jsFlags) ?: 'null' ?>;
-
-    function clearForceError() {
-        const cb  = byId('card_confirm_force');
-        const err = byId('err_confirm_force');
-        if (cb)  cb.classList.remove('is-invalid');
-        if (err) { err.textContent = ''; err.classList.add('d-none'); err.classList.remove('d-block'); }
-    }
-
-    function setForceError(message) {
-        if (!message) return;
-        const cb  = byId('card_confirm_force');
-        const err = byId('err_confirm_force');
-        if (cb)  cb.classList.add('is-invalid');
-        if (err) { err.textContent = message; err.classList.remove('d-none'); err.classList.add('d-block'); }
-    }
-
-    function setTableDimmed(isDimmed) {
-        const tableCard = byId('trashTableCard');
-        if (!tableCard) return;
-
-        if (isDimmed) {
-            tableCard.style.setProperty('opacity', '0.25', 'important');
-            tableCard.style.setProperty('filter', 'blur(2px)', 'important');
-            tableCard.style.setProperty('pointer-events', 'none', 'important');
-        } else {
-            tableCard.style.removeProperty('opacity');
-            tableCard.style.removeProperty('filter');
-            tableCard.style.removeProperty('pointer-events');
-        }
-    }
-
-    function renderCategoryBadges(container, cats) {
-        if (!container) return;
-        container.textContent = '';
-
-        if (!Array.isArray(cats) || cats.length === 0) {
-            const empty = document.createElement('span');
-            empty.className   = 'text-muted fst-italic';
-            empty.textContent = 'Không có thể loại gắn kèm';
-            container.appendChild(empty);
-            return;
-        }
-
-        cats.forEach((cat) => {
-            const isDeleted = parseInt(cat.deleted_at ?? 0, 10) === 1;
-            const badge     = document.createElement('span');
-            badge.className = isDeleted ? 'badge bg-secondary' : 'badge bg-info text-dark';
-            badge.textContent = String(cat.ten_the_loai ?? '') + (isDeleted ? ' (Đã thu hồi)' : '');
-            container.appendChild(badge);
-        });
-    }
-
-    function openTrashCard(mode, item) {
-        const card                = byId('trashActionCard');
-        const header              = byId('cardHeader');
-        const title               = byId('cardTitle');
-        const actionType          = byId('card_action_type');
-        const cardId              = byId('card_id');
-        const restoreInfoBox      = byId('restoreInfoBox');
-        const restoreRelationNote = byId('restoreRelationNote');
-        const forceWarningBox     = byId('forceWarningBox');
-        const forceBlockedBox     = byId('forceBlockedBox');
-        const confirmWrap         = byId('confirmForceWrap');
-        const confirmCb           = byId('card_confirm_force');
-        const btnRestore          = byId('btnRestoreCard');
-        const btnForceDelete      = byId('btnForceDeleteCard');
-
-        if (!card || !header || !title || !actionType || !cardId || !item) return;
-
-        const totalBorrowRows = parseInt(item.so_dong_ct_phieu_muon ?? 0, 10);
-        const totalSlips      = parseInt(item.so_phieu_muon_tong ?? 0, 10);
-        const activeSlips     = parseInt(item.so_phieu_muon_chua_tra ?? 0, 10);
-        const nxbDeleted      = parseInt(item.nxb_deleted ?? 0, 10) === 1;
-        const cats            = Array.isArray(item.the_loai_list) ? item.the_loai_list : [];
-        const deletedCats     = cats.filter(c => parseInt(c.deleted_at ?? 0, 10) === 1).map(c => String(c.ten_the_loai ?? ''));
-        const canDelete       = (totalBorrowRows === 0);
-
-        clearForceError();
-        if (confirmCb)           confirmCb.checked = false;
-        if (restoreInfoBox)      restoreInfoBox.classList.add('d-none');
-        if (restoreRelationNote) { restoreRelationNote.textContent = ''; restoreRelationNote.classList.add('d-none'); }
-        if (forceWarningBox)     forceWarningBox.classList.add('d-none');
-        if (forceBlockedBox)     { forceBlockedBox.textContent = ''; forceBlockedBox.classList.add('d-none'); }
-        if (confirmWrap)         confirmWrap.classList.add('d-none');
-        if (btnRestore)          btnRestore.classList.add('d-none');
-        if (btnForceDelete)      btnForceDelete.classList.add('d-none');
-
-        const nxbLabel = item.ten_nxb
-            ? String(item.ten_nxb) + (nxbDeleted ? ' (Đã thu hồi)' : '')
-            : '-';
-
-        let borrowLabel = '0 phiếu mượn';
-        if (totalBorrowRows > 0) {
-            if (activeSlips > 0) {
-                borrowLabel = activeSlips + ' chưa trả / ' + totalSlips + ' phiếu';
-            } else if (totalSlips > 0) {
-                borrowLabel = totalSlips + ' phiếu mượn';
-            } else {
-                borrowLabel = totalBorrowRows + ' bản ghi mượn';
-            }
-        }
-
-        cardId.value                    = String(item.id);
-        byId('card_id_display').value   = item.ma_sach || ('Sach' + String(item.id).padStart(3, '0'));
-        byId('card_ten_sach').value     = item.ten_sach || '';
-        byId('card_tac_gia').value      = item.tac_gia || '';
-        byId('card_nxb').value          = nxbLabel;
-        byId('card_so_luong').value     = String(parseInt(item.so_luong ?? 0, 10));
-        byId('card_trang_thai').value   = item.trang_thai_hien_tai || item.trang_thai || '';
-        byId('card_borrow_info').value  = borrowLabel;
-        renderCategoryBadges(byId('card_the_loai_list'), cats);
-
-        if (mode === 'view') {
-            actionType.value = 'view';
-            title.innerHTML  = '<i class="bi bi-eye me-1"></i> Chi tiết sách đã thu hồi';
-            card.className   = 'card border-info mb-4 shadow';
-            header.className = 'card-header bg-info text-white d-flex align-items-center';
-        } else if (mode === 'restore') {
-            actionType.value = 'restore';
-            title.innerHTML  = '<i class="bi bi-arrow-counterclockwise me-1"></i> Xác nhận khôi phục sách';
-            card.className   = 'card border-success mb-4 shadow';
-            header.className = 'card-header bg-success text-white d-flex align-items-center';
-
-            if (restoreInfoBox) restoreInfoBox.classList.remove('d-none');
-            if (restoreRelationNote && (nxbDeleted || deletedCats.length > 0)) {
-                const notes = [];
-                if (nxbDeleted) notes.push('nhà xuất bản đang ở trạng thái đã thu hồi');
-                if (deletedCats.length > 0) notes.push('thể loại đã thu hồi (' + deletedCats.join(', ') + ')');
-                restoreRelationNote.textContent = 'Lưu ý: Cuốn sách vẫn sẽ khôi phục bình thường, nhưng hiện gắn với ' + notes.join(' và ') + '.';
-                restoreRelationNote.classList.remove('d-none');
-            }
-            if (btnRestore) btnRestore.classList.remove('d-none');
-        } else if (mode === 'force_delete') {
-            actionType.value = 'force_delete';
-            title.innerHTML  = '<i class="bi bi-trash-fill me-1"></i> Xác nhận xóa hẳn sách';
-            card.className   = 'card border-danger mb-4 shadow';
-            header.className = 'card-header bg-danger text-white d-flex align-items-center';
-
-            if (canDelete) {
-                if (forceWarningBox) forceWarningBox.classList.remove('d-none');
-                if (confirmWrap)     confirmWrap.classList.remove('d-none');
-                if (btnForceDelete)  btnForceDelete.classList.remove('d-none');
-            } else if (forceBlockedBox) {
-                forceBlockedBox.textContent =
-                    'Không thể xóa hẳn cuốn sách này vì còn ' + totalBorrowRows +
-                    ' bản ghi lịch sử mượn/trả (' + activeSlips + ' phiếu chưa trả). ' +
-                    'Hãy giữ lại ở trạng thái đã thu hồi để bảo toàn lịch sử phiếu mượn.';
-                forceBlockedBox.classList.remove('d-none');
-            }
-        }
-
-        card.classList.remove('d-none');
-        setTableDimmed(true);
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-
-    function closeTrashCard() {
-        clearForceError();
-        const card = byId('trashActionCard');
-        if (card) card.classList.add('d-none');
-        setTableDimmed(false);
-    }
-
-    document.addEventListener('click', (e) => {
-        if (!(e.target instanceof Element)) return;
-        const trigger = e.target.closest('[data-action]');
-        if (!trigger) return;
-
-        const action = trigger.dataset.action;
-        if (action === 'close') {
-            closeTrashCard();
-        } else if (action === 'view' || action === 'restore' || action === 'force_delete') {
-            const id   = trigger.dataset.id || '';
-            const item = ITEMS_MAP[id];
-            if (!item) return;
-            openTrashCard(action, item);
-        }
-    });
-
-    document.addEventListener('DOMContentLoaded', () => {
-        const form      = byId('trashActionForm');
-        const confirmCb = byId('card_confirm_force');
-
-        if (confirmCb) {
-            confirmCb.addEventListener('change', clearForceError);
-        }
-
-        if (form) {
-            form.addEventListener('submit', (e) => {
-                const action = byId('card_action_type')?.value || '';
-                if (action === 'view') {
-                    e.preventDefault();
-                    return;
-                }
-                if (action === 'force_delete' && confirmCb && !confirmCb.checked) {
-                    e.preventDefault();
-                    setForceError('Vui lòng tích xác nhận hiểu rõ thao tác xóa hẳn không thể hoàn tác.');
-                    confirmCb.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    confirmCb.focus({ preventScroll: true });
-                }
-            });
-        }
-
-        if (SERVER_FORM_MODE === 'force_delete' && SERVER_FORM_ID > 0 && SERVER_REOPEN_ITEM) {
-            openTrashCard('force_delete', SERVER_REOPEN_ITEM);
-            if (SERVER_FORM_ERRORS.confirm_force) {
-                setForceError(SERVER_FORM_ERRORS.confirm_force);
-            }
-        }
-    });
-})();
+    window.BOOKS_TRASH_CONFIG = <?= json_encode($trashConfig, $jsFlags) ?>;
 </script>
+<script src="<?= base_url('assets/js/books-trash.js') ?>"></script>
 <?= $this->endSection() ?>

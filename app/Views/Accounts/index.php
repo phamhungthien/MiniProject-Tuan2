@@ -19,8 +19,14 @@ $form_id       = (int) (session()->getFlashdata('form_id') ?? 0);
 $raw_old       = session()->getFlashdata('form_old');
 $form_old      = (is_array($raw_old) && !empty($raw_old)) ? $raw_old : null;
 $trashed_count = (int) ($trashed_count ?? 0);
+$has_filters   = ($keyword !== '' || $vai_tro !== '' || ($trang_thai ?? '') !== '' || ($limit ?? 10) != 10);
 $reopen_item   = null;
 $items_map     = [];
+
+$toast_success = session()->getFlashdata('success');
+$toast_error   = session()->getFlashdata('error');
+$toast_msg     = $toast_error ?: $toast_success;
+$toast_class   = $toast_error ? 'text-bg-danger' : 'text-bg-success';
 ?>
 <?= $this->extend('Layouts/admin') ?>
 
@@ -45,16 +51,16 @@ $items_map     = [];
 
 <div class="app-content">
     <div class="container-fluid">
-        <?php if (session()->getFlashdata('error')): ?>
+        <?php if ($toast_error): ?>
             <div class="alert alert-danger alert-dismissible fade show">
-                <?= esc(session()->getFlashdata('error')) ?>
+                <?= esc($toast_error) ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         <?php endif; ?>
 
-        <?php if (session()->getFlashdata('success')): ?>
+        <?php if ($toast_success): ?>
             <div class="alert alert-success fade show d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div><?= esc(session()->getFlashdata('success')) ?></div>
+                <div><?= esc($toast_success) ?></div>
                 <div class="d-flex align-items-center gap-2">
                     <?php if (session()->getFlashdata('show_trash_link')): ?>
                         <a href="<?= base_url('accounts/trash') ?>" class="btn btn-sm btn-outline-danger">
@@ -66,15 +72,21 @@ $items_map     = [];
             </div>
         <?php endif; ?>
 
-        <!-- TÌM KIẾM, LỌC VAI TRÒ & TRẠNG THÁI -->
+        <div class="alert alert-danger alert-dismissible fade show d-none" id="ajaxErrorAlert">
+            <span id="ajaxErrorText"></span>
+            <button type="button" class="btn-close" id="btnCloseAjaxError" aria-label="Đóng"></button>
+        </div>
+
+        <!-- TÌM KIẾM, LỌC VAI TRÒ & TRẠNG THÁI (AJAX) -->
         <div class="card mb-4">
             <div class="card-body">
-                <form method="GET" action="<?= base_url('accounts') ?>">
+                <form method="GET" action="<?= base_url('accounts') ?>" id="accountFilterForm">
                     <div class="row g-2 align-items-center">
                         <div class="col-lg-4 col-md-6">
                             <div class="input-group">
-                                <input type="text" name="keyword" class="form-control"
-                                       placeholder="Nhập mã TK, tên đăng nhập, mã/tên NV..." value="<?= esc($keyword) ?>">
+                                <input type="text" name="keyword" id="filter_keyword" class="form-control"
+                                       placeholder="Nhập mã TK, tên đăng nhập, mã/tên NV..." value="<?= esc($keyword) ?>"
+                                       autocomplete="off">
                                 <button class="btn btn-primary" type="submit">
                                     <i class="bi bi-search"></i> Tìm
                                 </button>
@@ -82,7 +94,7 @@ $items_map     = [];
                         </div>
 
                         <div class="col-lg-2 col-md-3">
-                            <select name="vai_tro" class="form-select" onchange="this.form.submit()">
+                            <select name="vai_tro" id="filter_vai_tro" class="form-select filter-auto">
                                 <option value="">-- Vai trò --</option>
                                 <option value="super_admin" <?= $vai_tro === 'super_admin' ? 'selected' : '' ?>>Super Admin</option>
                                 <option value="qtv" <?= $vai_tro === 'qtv' ? 'selected' : '' ?>>Quản trị viên</option>
@@ -91,7 +103,7 @@ $items_map     = [];
                         </div>
 
                         <div class="col-lg-2 col-md-3">
-                            <select name="trang_thai" class="form-select" onchange="this.form.submit()">
+                            <select name="trang_thai" id="filter_trang_thai" class="form-select filter-auto">
                                 <option value="">-- Trạng thái TK --</option>
                                 <option value="Hoạt động" <?= ($trang_thai ?? '') === 'Hoạt động' ? 'selected' : '' ?>>Hoạt động</option>
                                 <option value="Khóa" <?= ($trang_thai ?? '') === 'Khóa' ? 'selected' : '' ?>>Khóa</option>
@@ -99,26 +111,25 @@ $items_map     = [];
                         </div>
 
                         <div class="col-lg-2 col-md-3">
-                            <select name="limit" class="form-select" onchange="this.form.submit()" title="Số bản ghi mỗi trang">
+                            <select name="limit" id="filter_limit" class="form-select filter-auto" title="Số bản ghi mỗi trang">
                                 <option value="10" <?= ($limit ?? 10) == 10 ? 'selected' : '' ?>>10 dòng / trang</option>
                                 <option value="25" <?= ($limit ?? 10) == 25 ? 'selected' : '' ?>>25 dòng / trang</option>
                                 <option value="50" <?= ($limit ?? 10) == 50 ? 'selected' : '' ?>>50 dòng / trang</option>
                             </select>
                         </div>
 
-                        <?php if ($keyword !== '' || $vai_tro !== '' || ($trang_thai ?? '') !== '' || ($limit ?? 10) != 10): ?>
-                            <div class="col-lg-2 col-md-3">
-                                <a href="<?= base_url('accounts') ?>" class="btn btn-outline-danger w-100" title="Đặt lại">
-                                    <i class="bi bi-arrow-counterclockwise"></i> Đặt lại
-                                </a>
-                            </div>
-                        <?php endif; ?>
+                        <div class="col-lg-2 col-md-3 d-flex align-items-center gap-2">
+                            <a href="<?= base_url('accounts') ?>" class="btn btn-outline-danger flex-grow-1 <?= $has_filters ? '' : 'd-none' ?>" id="btnResetFilter" title="Đặt lại">
+                                <i class="bi bi-arrow-counterclockwise"></i> Đặt lại
+                            </a>
+                            <span class="spinner-border spinner-border-sm text-primary d-none" id="filterSpinner" role="status" aria-hidden="true"></span>
+                        </div>
                     </div>
                 </form>
             </div>
         </div>
 
-        <!-- CARD THÊM / XEM CHI TIẾT / SỬA / XÁC NHẬN XÓA MỀM (MẶC ĐỊNH ẨN) -->
+        <!-- CARD THÊM / XEM / SỬA / XÓA MỀM -->
         <div class="card border-primary mb-4 d-none" id="itemActionCard">
             <div class="card-header bg-info text-white d-flex align-items-center" id="cardHeader">
                 <h5 class="mb-0" id="cardTitle">Thông tin tài khoản</h5>
@@ -150,7 +161,9 @@ $items_map     = [];
                             <select name="user_id" id="card_user_id" class="form-select editable-field">
                                 <option value="">-- Chọn nhân viên --</option>
                                 <?php foreach ($ds_users as $u): ?>
-                                    <option value="<?= esc($u['id']) ?>" data-has-acc="<?= !empty($u['account_id']) ? '1' : '0' ?>">
+                                    <option value="<?= esc($u['id']) ?>"
+                                            data-has-acc="<?= !empty($u['account_id']) ? '1' : '0' ?>"
+                                            data-role="<?= esc($u['vai_tro'] ?? '') ?>">
                                         <?= esc($u['ma_nv']) ?> - <?= esc($u['ho_ten']) ?>
                                         <?= !empty($u['account_id']) ? ' (Đã có TK)' : '' ?>
                                     </option>
@@ -184,6 +197,9 @@ $items_map     = [];
                                 <option value="Hoạt động">Hoạt động</option>
                                 <option value="Khóa">Khóa</option>
                             </select>
+                            <div class="form-text text-muted d-none" id="hint_trang_thai">
+                                Tài khoản Super Admin luôn ở trạng thái Hoạt động và không thể khóa.
+                            </div>
                             <div class="invalid-feedback d-none" id="err_trang_thai"></div>
                         </div>
                     </div>
@@ -192,11 +208,9 @@ $items_map     = [];
                         <button type="submit" class="btn btn-primary" id="btnSaveCard">
                             <i class="bi bi-save"></i> Lưu thay đổi
                         </button>
-
                         <button type="submit" class="btn btn-danger d-none" id="btnDeleteCard">
                             <i class="bi bi-trash"></i> Xác nhận xóa mềm
                         </button>
-
                         <button type="button" class="btn btn-secondary" data-action="close">
                             Hủy / Đóng
                         </button>
@@ -219,7 +233,7 @@ $items_map     = [];
                             <th class="text-center" width="140">Thao tác</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="accountTableBody">
                         <?php if (empty($ds_account)): ?>
                             <tr><td colspan="6" class="text-center py-4 text-muted">Không có dữ liệu tài khoản phù hợp.</td></tr>
                         <?php else: foreach ($ds_account as $acc):
@@ -229,8 +243,8 @@ $items_map     = [];
                                 'qtv'         => ['Quản trị viên', 'bg-primary'],
                                 default       => ['Nhân viên', 'bg-info text-dark'],
                             };
-                            $isActive    = ($acc['trang_thai'] ?? 'Hoạt động') === 'Hoạt động';
-                            $statusBadge = $isActive ? 'bg-success' : 'bg-secondary';
+                            $isActive     = ($acc['trang_thai'] ?? 'Hoạt động') === 'Hoạt động';
+                            $statusBadge  = $isActive ? 'bg-success' : 'bg-secondary';
                             $isSuperAdmin = ($acc['vai_tro'] ?? '') === 'super_admin';
 
                             $items_map[$acc_id] = $acc;
@@ -242,9 +256,7 @@ $items_map     = [];
                                 <td class="text-center text-nowrap fw-semibold text-secondary">
                                     <?= sprintf('TK%03d', $acc_id) ?>
                                 </td>
-
                                 <td class="fw-semibold"><?= esc($acc['username']) ?></td>
-
                                 <td>
                                     <?php if (!empty($acc['ho_ten'])): ?>
                                         <span class="text-secondary small">
@@ -254,27 +266,22 @@ $items_map     = [];
                                         <span class="text-muted fst-italic">Chưa gán nhân viên</span>
                                     <?php endif; ?>
                                 </td>
-
                                 <td class="text-center text-nowrap">
                                     <span class="badge <?= $role_badge ?>"><?= $role_text ?></span>
                                 </td>
-
                                 <td class="text-center text-nowrap">
                                     <span class="badge <?= $statusBadge ?>"><?= esc($acc['trang_thai'] ?? 'Hoạt động') ?></span>
                                 </td>
-
                                 <td class="text-center text-nowrap" style="width: 140px;">
                                     <div class="d-flex justify-content-center align-items-center gap-1 flex-nowrap">
                                         <button type="button" class="btn btn-sm btn-info text-white" title="Xem chi tiết"
                                                 data-action="view" data-id="<?= $acc_id ?>">
                                             <i class="bi bi-eye"></i>
                                         </button>
-
                                         <button type="button" class="btn btn-sm btn-warning" title="Sửa"
                                                 data-action="edit" data-id="<?= $acc_id ?>">
                                             <i class="bi bi-pencil-square"></i>
                                         </button>
-
                                         <?php if (!$isSuperAdmin): ?>
                                             <button type="button" class="btn btn-sm btn-danger" title="Xóa mềm"
                                                     data-action="delete" data-id="<?= $acc_id ?>">
@@ -289,416 +296,144 @@ $items_map     = [];
                 </table>
             </div>
 
-            <!-- THANH PHÂN TRANG -->
-            <div class="card-footer d-flex justify-content-between align-items-center">
-                <div class="text-muted small">
+            <!-- PHÂN TRANG -->
+            <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="text-muted small" id="accountPaginationInfo">
                     Hiển thị <b><?= count($ds_account) ?></b> / <b><?= $total_rows ?></b> tài khoản (Trang <?= $page ?>/<?= $total_page ?>)
                 </div>
-                <?php if ($total_page >= 1):
-                    $query_params = [];
-                    if ($keyword !== '')            $query_params['keyword']    = $keyword;
-                    if ($vai_tro !== '')            $query_params['vai_tro']    = $vai_tro;
-                    if (($trang_thai ?? '') !== '') $query_params['trang_thai'] = $trang_thai;
-                    if (($limit ?? 10) != 10)       $query_params['limit']      = $limit;
-                ?>
                 <nav>
-                    <ul class="pagination pagination-sm mb-0">
+                    <ul class="pagination pagination-sm mb-0" id="accountPaginationNav">
+                        <?php
+                        $query_params = [];
+                        if ($keyword !== '')            $query_params['keyword']    = $keyword;
+                        if ($vai_tro !== '')            $query_params['vai_tro']    = $vai_tro;
+                        if (($trang_thai ?? '') !== '') $query_params['trang_thai'] = $trang_thai;
+                        if (($limit ?? 10) != 10)       $query_params['limit']      = $limit;
+                        ?>
                         <li class="page-item <?= ($page <= 1) ? 'disabled' : '' ?>">
-                            <?php $query_params['page'] = $page - 1; ?>
-                            <a class="page-link" href="<?= base_url('accounts') . '?' . http_build_query($query_params) ?>">
+                            <?php $query_params['page'] = max(1, $page - 1); ?>
+                            <a class="page-link" href="<?= base_url('accounts') . '?' . http_build_query($query_params) ?>" data-page="<?= max(1, $page - 1) ?>">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
                         </li>
                         <?php for ($i = 1; $i <= $total_page; $i++): $query_params['page'] = $i; ?>
                             <li class="page-item <?= ($i == $page) ? 'active' : '' ?>">
-                                <a class="page-link" href="<?= base_url('accounts') . '?' . http_build_query($query_params) ?>"><?= $i ?></a>
+                                <a class="page-link" href="<?= base_url('accounts') . '?' . http_build_query($query_params) ?>" data-page="<?= $i ?>"><?= $i ?></a>
                             </li>
                         <?php endfor; ?>
                         <li class="page-item <?= ($page >= $total_page) ? 'disabled' : '' ?>">
-                            <?php $query_params['page'] = $page + 1; ?>
-                            <a class="page-link" href="<?= base_url('accounts') . '?' . http_build_query($query_params) ?>">
+                            <?php $query_params['page'] = min($total_page, $page + 1); ?>
+                            <a class="page-link" href="<?= base_url('accounts') . '?' . http_build_query($query_params) ?>" data-page="<?= min($total_page, $page + 1) ?>">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
                         </li>
                     </ul>
                 </nav>
-                <?php endif; ?>
             </div>
         </div>
     </div>
 </div>
 
+<!-- MODAL XÁC NHẬN XÓA MỀM -->
+<div class="modal fade" id="confirmSoftDeleteModal" tabindex="-1" aria-labelledby="confirmSoftDeleteLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-danger">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="confirmSoftDeleteLabel">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> Xác nhận thu hồi tài khoản
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Bạn có chắc chắn muốn chuyển tài khoản sau sang mục <strong>Đã thu hồi</strong> không?</p>
+                <div class="border rounded bg-body-tertiary p-2 small">
+                    <div><span class="text-muted">Mã TK:</span> <strong id="modal_del_ma_tk">-</strong></div>
+                    <div><span class="text-muted">Tên đăng nhập:</span> <strong id="modal_del_username">-</strong></div>
+                    <div><span class="text-muted">Chủ tài khoản:</span> <strong id="modal_del_owner">-</strong></div>
+                    <div class="mt-1 d-flex gap-2 flex-wrap">
+                        <span><span class="text-muted">Vai trò:</span> <span class="badge bg-info text-dark" id="modal_del_vai_tro">-</span></span>
+                        <span><span class="text-muted">Trạng thái:</span> <span class="badge bg-success" id="modal_del_trang_thai">-</span></span>
+                    </div>
+                </div>
+                <div class="form-text mt-2">
+                    Hồ sơ nhân viên vẫn giữ nguyên và tài khoản có thể khôi phục lại từ mục Đã thu hồi.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-danger" id="btnConfirmFinalDelete">
+                    <i class="bi bi-trash me-1"></i> Đồng ý thu hồi
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL XÁC NHẬN LƯU THAY ĐỔI -->
+<div class="modal fade" id="confirmSaveEditModal" tabindex="-1" aria-labelledby="confirmSaveEditLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-primary">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="confirmSaveEditLabel">
+                    <i class="bi bi-save me-1"></i> Xác nhận lưu thay đổi
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Bạn có chắc chắn muốn cập nhật thông tin cho tài khoản sau?</p>
+                <div class="border rounded bg-body-tertiary p-2 small mb-2">
+                    <div><span class="text-muted">Mã TK:</span> <strong id="modal_save_ma_tk">-</strong></div>
+                    <div><span class="text-muted">Tên đăng nhập:</span> <strong id="modal_save_username">-</strong></div>
+                    <div class="mt-1">
+                        <span class="text-muted">Trạng thái sau lưu:</span>
+                        <span class="badge bg-success" id="modal_save_trang_thai">-</span>
+                    </div>
+                </div>
+                <div class="small fw-semibold mb-1">Thay đổi ghi nhận:</div>
+                <ul class="small mb-0 ps-3" id="modal_save_changes_list"></ul>
+                <div class="small text-muted fst-italic d-none" id="modal_save_no_change">
+                    Chưa phát hiện thay đổi nào so với dữ liệu hiện tại.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-primary" id="btnConfirmFinalSave">
+                    <i class="bi bi-check-lg me-1"></i> Đồng ý lưu
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TOAST THÔNG BÁO -->
+<?php if ($toast_msg): ?>
+<div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080;">
+    <div id="flashToast" class="toast align-items-center <?= $toast_class ?> border-0" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body"><?= esc($toast_msg) ?></div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Đóng"></button>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <?php
 $jsFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;
+$accountsConfig = [
+    'nextCode'   => (string) $next_code,
+    'filterUrl'  => base_url('accounts/filter'),
+    'pageUrl'    => base_url('accounts'),
+    'loginUrl'   => base_url('login'),
+    'items'      => (object) $items_map,
+    'formMode'   => $form_mode,
+    'formId'     => $form_id,
+    'formErrors' => (object) $form_errors,
+    'formOld'    => $form_old,
+    'reopenItem' => $reopen_item,
+];
 ?>
 <script>
-(() => {
-    const byId               = (id) => document.getElementById(id);
-    const NEXT_CODE_STR      = <?= json_encode((string) $next_code, $jsFlags) ?>;
-    const ITEMS_MAP          = <?= json_encode((object) $items_map, $jsFlags) ?: '{}' ?>;
-    const VALID_STATUSES     = ['Hoạt động', 'Khóa'];
-    const SERVER_FORM_MODE   = <?= json_encode($form_mode, $jsFlags) ?>;
-    const SERVER_FORM_ID     = <?= (int) $form_id ?>;
-    const SERVER_FORM_ERRORS = <?= json_encode((object) $form_errors, $jsFlags) ?: '{}' ?>;
-    const SERVER_FORM_OLD    = <?= json_encode($form_old, $jsFlags) ?: 'null' ?>;
-    const SERVER_REOPEN_ITEM = <?= json_encode($reopen_item, $jsFlags) ?: 'null' ?>;
-
-    const FIELD_MAP = {
-        user_id:    { input: 'card_user_id',    err: 'err_user_id' },
-        username:   { input: 'card_username',   err: 'err_username' },
-        password:   { input: 'card_password',   err: 'err_password' },
-        trang_thai: { input: 'card_trang_thai', err: 'err_trang_thai' },
-    };
-
-    let currentMode = '';
-
-    function clearFieldError(fieldKey) {
-        const cfg = FIELD_MAP[fieldKey];
-        if (!cfg) return;
-        const el  = byId(cfg.input);
-        const err = byId(cfg.err);
-        if (el)  el.classList.remove('is-invalid');
-        if (err) { err.textContent = ''; err.classList.add('d-none'); err.classList.remove('d-block'); }
-    }
-
-    function clearAllErrors() {
-        Object.keys(FIELD_MAP).forEach(clearFieldError);
-    }
-
-    function setFieldError(fieldKey, message) {
-        const cfg = FIELD_MAP[fieldKey];
-        if (!cfg || !message) return;
-        const el  = byId(cfg.input);
-        const err = byId(cfg.err);
-        if (el)  el.classList.add('is-invalid');
-        if (err) { err.textContent = message; err.classList.remove('d-none'); err.classList.add('d-block'); }
-    }
-
-    function applyFieldErrors(errors) {
-        if (!errors || typeof errors !== 'object') return;
-        clearAllErrors();
-        Object.keys(errors).forEach(key => setFieldError(key, errors[key]));
-
-        const order = ['user_id', 'username', 'password', 'trang_thai'];
-        for (const k of order) {
-            if (errors[k] && FIELD_MAP[k]) {
-                const target = byId(FIELD_MAP[k].input);
-                if (target) {
-                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    if (typeof target.focus === 'function') target.focus({ preventScroll: true });
-                }
-                break;
-            }
-        }
-    }
-
-    function validateUserField() {
-        const val = byId('card_user_id')?.value.trim() || '';
-        return (/^[1-9]\d*$/.test(val)) ? '' : 'Vui lòng chọn nhân viên để lập tài khoản.';
-    }
-
-    function validateUsernameField() {
-        const val = byId('card_username')?.value.trim() || '';
-        if (val === '') return 'Tên đăng nhập không được để trống.';
-        if (!/^[a-zA-Z]{3,50}$/.test(val)) {
-            return 'Tên đăng nhập phải dài từ 3 đến 50 ký tự và chỉ gồm chữ cái (a-z, A-Z).';
-        }
-        return '';
-    }
-
-    function validatePasswordField() {
-        const val = byId('card_password')?.value.trim() || '';
-        if (currentMode === 'add') {
-            if (val === '') return 'Mật khẩu không được để trống.';
-            if (val.length < 6) return 'Mật khẩu phải có ít nhất 6 ký tự.';
-        } else if (val !== '' && val.length < 6) {
-            return 'Mật khẩu mới phải có ít nhất 6 ký tự.';
-        }
-        return '';
-    }
-
-    function validateStatusField() {
-        const val = byId('card_trang_thai')?.value || '';
-        return VALID_STATUSES.includes(val) ? '' : 'Trạng thái tài khoản không hợp lệ.';
-    }
-
-    function ensureUserOption(selectEl, userId, code, name) {
-        if (!selectEl) return;
-        selectEl.querySelectorAll('option.temp-user-opt').forEach(opt => opt.remove());
-
-        const idStr = String(userId ?? '').trim();
-        if (!idStr) return;
-
-        const exists = Array.from(selectEl.options).some(opt => opt.value === idStr);
-        if (!exists) {
-            const opt          = document.createElement('option');
-            opt.value          = idStr;
-            opt.className      = 'temp-user-opt';
-            opt.dataset.hasAcc = '0';
-            opt.textContent    = `${code || ('NV' + idStr.padStart(3, '0'))} - ${name || 'Nhân viên không rõ'}`;
-            selectEl.appendChild(opt);
-        }
-    }
-
-    function setTableDimmed(isDimmed) {
-        const tableCard = byId('itemTableCard');
-        if (!tableCard) return;
-
-        if (isDimmed) {
-            tableCard.style.setProperty('opacity', '0.25', 'important');
-            tableCard.style.setProperty('filter', 'blur(2px)', 'important');
-            tableCard.style.setProperty('pointer-events', 'none', 'important');
-        } else {
-            tableCard.style.removeProperty('opacity');
-            tableCard.style.removeProperty('filter');
-            tableCard.style.removeProperty('pointer-events');
-        }
-    }
-
-    function togglePassword() {
-        const passInput = byId('card_password');
-        const icon      = byId('iconTogglePass');
-        if (!passInput || !icon || passInput.disabled) return;
-
-        if (passInput.getAttribute('type') === 'password') {
-            passInput.setAttribute('type', 'text');
-            icon.className = 'bi bi-eye-slash';
-        } else {
-            passInput.setAttribute('type', 'password');
-            icon.className = 'bi bi-eye';
-        }
-        passInput.focus();
-    }
-
-    function openItemCard(mode, item = null, oldData = null) {
-        const card       = byId('itemActionCard');
-        const header     = byId('cardHeader');
-        const title      = byId('cardTitle');
-        const btnSave    = byId('btnSaveCard');
-        const btnDelete  = byId('btnDeleteCard');
-        const warnBox    = byId('deleteWarningBox');
-        const actionType = byId('card_action_type');
-        const lblPass    = byId('lbl_password');
-        const passInput  = byId('card_password');
-        const btnToggle  = byId('btnTogglePass');
-        const iconToggle = byId('iconTogglePass');
-        const userSelect = byId('card_user_id');
-        const statusSel  = byId('card_trang_thai');
-        const fields     = document.querySelectorAll('#itemActionCard .editable-field');
-
-        if (!card || !header || !title || !actionType || !userSelect || !passInput || !statusSel) return;
-
-        clearAllErrors();
-        currentMode = mode;
-
-        if (warnBox)    warnBox.classList.add('d-none');
-        if (btnSave)    btnSave.classList.add('d-none');
-        if (btnDelete)  btnDelete.classList.add('d-none');
-        if (btnToggle)  btnToggle.classList.remove('d-none');
-        if (iconToggle) iconToggle.className = 'bi bi-eye';
-        passInput.setAttribute('type', 'password');
-        passInput.value = '';
-
-        const hasOldKey = (k) => oldData && Object.prototype.hasOwnProperty.call(oldData, k);
-
-        if (mode === 'add') {
-            ensureUserOption(userSelect, '', '', '');
-            actionType.value             = 'add';
-            byId('card_id').value        = '';
-            byId('card_id_display').value = NEXT_CODE_STR;
-            userSelect.value             = hasOldKey('user_id') ? String(oldData.user_id ?? '') : '';
-            byId('card_username').value  = hasOldKey('username') ? String(oldData.username ?? '') : '';
-            statusSel.value              = hasOldKey('trang_thai') ? String(oldData.trang_thai ?? 'Hoạt động') : 'Hoạt động';
-            passInput.placeholder        = 'Nhập mật khẩu (ít nhất 6 ký tự)...';
-            if (lblPass) lblPass.innerHTML = 'Mật khẩu <span class="text-danger">*</span>';
-
-            // Khóa các nhân viên đã có tài khoản khi thêm mới
-            Array.from(userSelect.options).forEach(opt => {
-                opt.disabled = (opt.value !== '' && opt.dataset.hasAcc === '1');
-            });
-
-            title.innerHTML  = '<i class="bi bi-plus-circle me-1"></i> Cấp tài khoản mới';
-            card.className   = 'card border-success mb-4 shadow';
-            header.className = 'card-header bg-success text-white d-flex align-items-center';
-            fields.forEach(el => el.disabled = false);
-
-            if (btnSave) {
-                btnSave.innerHTML = '<i class="bi bi-plus-lg me-1"></i> Cấp tài khoản';
-                btnSave.className = 'btn btn-success';
-            }
-        } else if (item) {
-            if (mode === 'delete' && item.vai_tro === 'super_admin') {
-                return;
-            }
-            ensureUserOption(userSelect, item.user_id, item.ma_nv, item.ho_ten);
-            byId('card_id').value         = item.id;
-            byId('card_id_display').value = 'TK' + String(item.id).padStart(3, '0');
-            userSelect.value              = hasOldKey('user_id') ? String(oldData.user_id ?? '') : String(item.user_id ?? '');
-            byId('card_username').value   = hasOldKey('username') ? String(oldData.username ?? '') : (item.username || '');
-            statusSel.value               = hasOldKey('trang_thai') ? String(oldData.trang_thai ?? 'Hoạt động') : (item.trang_thai || 'Hoạt động');
-
-            // Cho phép chọn chính nhân viên hiện tại, khóa các nhân viên đã có TK khác
-            Array.from(userSelect.options).forEach(opt => {
-                opt.disabled = (opt.value !== '' && opt.dataset.hasAcc === '1' && opt.value !== String(item.user_id));
-            });
-
-            if (mode === 'view') {
-                actionType.value      = 'view';
-                if (lblPass) lblPass.innerHTML = 'Mật khẩu';
-                passInput.placeholder = '••••••••';
-                if (btnToggle) btnToggle.classList.add('d-none');
-
-                title.innerHTML  = '<i class="bi bi-eye me-1"></i> Chi tiết tài khoản';
-                card.className   = 'card border-info mb-4 shadow';
-                header.className = 'card-header bg-info text-white d-flex align-items-center';
-                fields.forEach(el => el.disabled = true);
-            } else if (mode === 'edit') {
-                actionType.value      = 'edit';
-                if (lblPass) lblPass.innerHTML = 'Mật khẩu mới';
-                passInput.placeholder = 'Để trống nếu giữ nguyên...';
-
-                title.innerHTML  = '<i class="bi bi-pencil-square me-1"></i> Chỉnh sửa tài khoản';
-                card.className   = 'card border-warning mb-4 shadow';
-                header.className = 'card-header bg-warning text-dark d-flex align-items-center';
-                fields.forEach(el => el.disabled = false);
-
-                if (btnSave) {
-                    btnSave.innerHTML = '<i class="bi bi-save me-1"></i> Lưu thay đổi';
-                    btnSave.className = 'btn btn-primary';
-                }
-            } else if (mode === 'delete') {
-                actionType.value      = 'delete';
-                if (lblPass) lblPass.innerHTML = 'Mật khẩu';
-                passInput.placeholder = '••••••••';
-                if (btnToggle) btnToggle.classList.add('d-none');
-
-                title.innerHTML  = '<i class="bi bi-trash me-1"></i> Xác nhận xóa mềm tài khoản';
-                card.className   = 'card border-danger mb-4 shadow';
-                header.className = 'card-header bg-danger text-white d-flex align-items-center';
-                fields.forEach(el => el.disabled = true);
-
-                if (warnBox)   warnBox.classList.remove('d-none');
-                if (btnDelete) btnDelete.classList.remove('d-none');
-            }
-        }
-
-        card.classList.remove('d-none');
-        setTableDimmed(true);
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-
-    function closeItemCard() {
-        clearAllErrors();
-        currentMode = '';
-        const card = byId('itemActionCard');
-        if (card) card.classList.add('d-none');
-        setTableDimmed(false);
-    }
-
-    document.addEventListener('click', (e) => {
-        if (!(e.target instanceof Element)) return;
-        const trigger = e.target.closest('[data-action]');
-        if (!trigger) return;
-
-        const action = trigger.dataset.action;
-        if (action === 'add') {
-            openItemCard('add');
-        } else if (action === 'close') {
-            closeItemCard();
-        } else if (action === 'view' || action === 'edit' || action === 'delete') {
-            const id   = trigger.dataset.id || '';
-            const item = ITEMS_MAP[id];
-            if (!item) {
-                console.error('Không tìm thấy dữ liệu tài khoản id =', id, ITEMS_MAP);
-                return;
-            }
-            openItemCard(action, item);
-        }
-    });
-
-    document.addEventListener('DOMContentLoaded', () => {
-        const form       = byId('accountActionForm');
-        const userSelect = byId('card_user_id');
-        const inputUser  = byId('card_username');
-        const inputPass  = byId('card_password');
-        const selectSt   = byId('card_trang_thai');
-        const btnToggle  = byId('btnTogglePass');
-
-        if (btnToggle) {
-            btnToggle.addEventListener('click', togglePassword);
-        }
-
-        if (userSelect) {
-            userSelect.addEventListener('change', () => clearFieldError('user_id'));
-        }
-
-        if (inputUser) {
-            inputUser.addEventListener('input', () => clearFieldError('username'));
-            inputUser.addEventListener('change', () => {
-                if (currentMode !== 'add' && currentMode !== 'edit') return;
-                const msg = validateUsernameField();
-                if (msg) setFieldError('username', msg);
-                else clearFieldError('username');
-            });
-        }
-
-        if (inputPass) {
-            inputPass.addEventListener('input', () => clearFieldError('password'));
-            inputPass.addEventListener('change', () => {
-                if (currentMode !== 'add' && currentMode !== 'edit') return;
-                const msg = validatePasswordField();
-                if (msg) setFieldError('password', msg);
-                else clearFieldError('password');
-            });
-        }
-
-        if (selectSt) {
-            selectSt.addEventListener('change', () => clearFieldError('trang_thai'));
-        }
-
-        if (form) {
-            form.addEventListener('submit', (e) => {
-                const action = byId('card_action_type')?.value || '';
-                if (action === 'delete') return;
-                if (action === 'view') {
-                    e.preventDefault();
-                    return;
-                }
-
-                const errors    = {};
-                const errUser   = validateUserField();
-                const errName   = validateUsernameField();
-                const errPass   = validatePasswordField();
-                const errStatus = validateStatusField();
-
-                if (errUser)   errors.user_id    = errUser;
-                if (errName)   errors.username   = errName;
-                if (errPass)   errors.password   = errPass;
-                if (errStatus) errors.trang_thai = errStatus;
-
-                if (Object.keys(errors).length > 0) {
-                    e.preventDefault();
-                    applyFieldErrors(errors);
-                }
-            });
-        }
-
-        if (SERVER_FORM_MODE === 'add') {
-            openItemCard('add', null, SERVER_FORM_OLD);
-            applyFieldErrors(SERVER_FORM_ERRORS);
-        } else if (SERVER_FORM_MODE === 'edit' && SERVER_FORM_ID > 0) {
-            const fallbackItem = SERVER_REOPEN_ITEM || {
-                id: SERVER_FORM_ID,
-                user_id: SERVER_FORM_OLD?.user_id ?? '',
-                username: SERVER_FORM_OLD?.username ?? '',
-                trang_thai: SERVER_FORM_OLD?.trang_thai ?? 'Hoạt động',
-                ma_nv: '',
-                ho_ten: '',
-            };
-            openItemCard('edit', fallbackItem, SERVER_FORM_OLD);
-            applyFieldErrors(SERVER_FORM_ERRORS);
-        }
-    });
-})();
+    window.ACCOUNTS_CONFIG = <?= json_encode($accountsConfig, $jsFlags) ?>;
 </script>
+<script src="<?= base_url('assets/js/account.js') ?>"></script>
 <?= $this->endSection() ?>

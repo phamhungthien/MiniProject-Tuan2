@@ -177,6 +177,95 @@ class PublisherController extends BaseController
         }
     }
 
+    public function filter()
+    {
+        try {
+            $model   = new PublisherModel();
+            $keyword = trim((string) $this->request->getGet('keyword'));
+
+            $limit = (int) ($this->request->getGet('limit') ?? 10);
+            if (!in_array($limit, [10, 25, 50], true)) {
+                $limit = 10;
+            }
+
+            $total_rows = $model->countPublishers($keyword);
+            $total_page = max(1, (int) ceil($total_rows / $limit));
+
+            $page = (int) ($this->request->getGet('page') ?? 1);
+            if ($page < 1) {
+                $page = 1;
+            }
+            if ($page > $total_page) {
+                $page = $total_page;
+            }
+
+            $offset = ($page - 1) * $limit;
+            $ds_nxb = $model->getPublishersWithBookCount($keyword, $limit, $offset);
+
+            return $this->response->setJSON([
+                'ok'         => true,
+                'data'       => $ds_nxb,
+                'pagination' => [
+                    'page'       => $page,
+                    'limit'      => $limit,
+                    'total_rows' => $total_rows,
+                    'total_page' => $total_page,
+                    'showing'    => count($ds_nxb),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách nhà xuất bản: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    // API lọc & phân trang nhà xuất bản đã thu hồi (JSON)
+    public function filterTrash()
+    {
+        try {
+            $model   = new PublisherModel();
+            $keyword = trim((string) $this->request->getGet('keyword'));
+
+            $limit = (int) ($this->request->getGet('limit') ?? 10);
+            if (!in_array($limit, [10, 25, 50], true)) {
+                $limit = 10;
+            }
+
+            $total_rows = $model->countTrashedPublishers($keyword);
+            $total_page = max(1, (int) ceil($total_rows / $limit));
+
+            $page = (int) ($this->request->getGet('page') ?? 1);
+            if ($page < 1) {
+                $page = 1;
+            }
+            if ($page > $total_page) {
+                $page = $total_page;
+            }
+
+            $offset = ($page - 1) * $limit;
+            $ds_nxb = $model->getTrashedPublishersWithBookCount($keyword, $limit, $offset);
+
+            return $this->response->setJSON([
+                'ok'         => true,
+                'data'       => $ds_nxb,
+                'pagination' => [
+                    'page'       => $page,
+                    'limit'      => $limit,
+                    'total_rows' => $total_rows,
+                    'total_page' => $total_page,
+                    'showing'    => count($ds_nxb),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách nhà xuất bản đã thu hồi: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
     // DANH SÁCH NHÀ XUẤT BẢN ĐÃ THU HỒI
     public function trash()
     {

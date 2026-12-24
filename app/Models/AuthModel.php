@@ -68,6 +68,7 @@ class AuthModel extends Model
 
     public function updatePassword(int $accountId, string $plainPassword): bool
     {
+        if($accountId <=0) return false;
         return $this->db->table('accounts')
             ->where('id', $accountId)
             ->update([

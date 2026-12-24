@@ -7,12 +7,30 @@ use App\Models\BorrowModel;
 
 class BorrowController extends BaseController
 {
-    public function index()
-    {
-        $model      = new BorrowModel();
-        $today      = date('Y-m-d');
-        $defaultDue = date('Y-m-d', strtotime('+14 days'));
+    private function formatBorrowRow(
+        array $pm,
+        array $mapChiTiet,
+        array $mapPhieuTra,
+        array $mapMinNgayTra,
+        string $today
+    ): array {
+        $pm_id         = (int) $pm['id'];
+        $han_tra_ymd   = !empty($pm['han_tra']) ? substr((string) $pm['han_tra'], 0, 10) : '';
+        $trang_thai_ht = ($pm['trang_thai'] === 'Đang mượn' && $han_tra_ymd !== '' && $han_tra_ymd < $today)
+            ? 'Quá hạn'
+            : $pm['trang_thai'];
 
+        $pm['ma_phieu']            = sprintf('PM%03d', $pm_id);
+        $pm['trang_thai_hien_tai'] = $trang_thai_ht;
+        $pm['chi_tiet']            = $mapChiTiet[$pm_id] ?? [];
+        $pm['so_phieu_tra']        = (int) ($mapPhieuTra[$pm_id] ?? 0);
+        $pm['min_ngay_tra']        = (string) ($mapMinNgayTra[$pm_id] ?? '');
+
+        return $pm;
+    }
+
+    private function getBorrowFilterState(BorrowModel $model, string $today): array
+    {
         $keyword    = trim((string) $this->request->getGet('keyword'));
         $trang_thai = trim((string) $this->request->getGet('trang_thai'));
 
@@ -33,32 +51,220 @@ class BorrowController extends BaseController
         }
 
         $offset           = ($page - 1) * $limit;
-        $ds_phieu_muon    = $model->getBorrows($keyword, $trang_thai, $today, $limit, $offset);
-        $pm_ids           = array_column($ds_phieu_muon, 'id');
+        $rawList          = $model->getBorrows($keyword, $trang_thai, $today, $limit, $offset);
+        $pm_ids           = array_column($rawList, 'id');
         $map_chi_tiet     = $model->getChiTietMap($pm_ids);
         $map_phieu_tra    = $model->getReturnCountMap($pm_ids);
         $map_min_ngay_tra = $model->getMinReturnDateMap($pm_ids);
         $trashed_count    = $model->countTrashedBorrows('', '', $today);
 
-        return view('Borrow-book/index', [
-            'title'            => 'Quản lý phiếu mượn',
-            'ds_phieu_muon'    => $ds_phieu_muon,
-            'map_chi_tiet'     => $map_chi_tiet,
-            'map_phieu_tra'    => $map_phieu_tra,
-            'map_min_ngay_tra' => $map_min_ngay_tra,
-            'ds_users'         => $model->getAllUsers(),
-            'ds_sach'          => $model->getAllBooks(),
-            'keyword'          => $keyword,
-            'trang_thai'       => $trang_thai,
-            'limit'            => $limit,
-            'total_rows'       => $total_rows,
-            'total_page'       => $total_page,
-            'page'             => $page,
-            'next_code'        => $model->getNextCode(),
-            'today'            => $today,
-            'default_due'      => $defaultDue,
-            'trashed_count'    => $trashed_count,
-        ]);
+        $ds_phieu_muon = array_map(
+            fn (array $pm): array => $this->formatBorrowRow($pm, $map_chi_tiet, $map_phieu_tra, $map_min_ngay_tra, $today),
+            $rawList
+        );
+
+        return [
+            'ds_phieu_muon' => $ds_phieu_muon,
+            'keyword'       => $keyword,
+            'trang_thai'    => $trang_thai,
+            'limit'         => $limit,
+            'total_rows'    => $total_rows,
+            'total_page'    => $total_page,
+            'page'          => $page,
+            'trashed_count' => $trashed_count,
+        ];
+    }
+
+    private function formatTrashedBorrowRow(
+        array $pm,
+        array $mapChiTiet,
+        array $mapReturnCounts,
+        string $today
+    ): array {
+        $pm_id         = (int) $pm['id'];
+        $han_tra_ymd   = !empty($pm['han_tra']) ? substr((string) $pm['han_tra'], 0, 10) : '';
+        $trang_thai_ht = ($pm['trang_thai'] === 'Đang mượn' && $han_tra_ymd !== '' && $han_tra_ymd < $today)
+            ? 'Quá hạn'
+            : $pm['trang_thai'];
+
+        $details       = $mapChiTiet[$pm_id] ?? [];
+        $ret_info      = $mapReturnCounts[$pm_id] ?? ['total' => 0, 'active' => 0, 'trash' => 0];
+        $total_ret     = (int) $ret_info['total'];
+        $active_ret    = (int) $ret_info['active'];
+        $trash_ret     = (int) $ret_info['trash'];
+        $can_delete    = ($total_ret === 0);
+        $should_deduct = ($pm['trang_thai'] !== 'Đã trả' && $active_ret === 0);
+
+        $user_exists = !empty($pm['user_exists_id']);
+        $user_trash  = $user_exists && ((int) ($pm['user_deleted'] ?? 0) === 1);
+
+        $restore_blockers         = [];
+        $restore_warnings         = [];
+        $has_deleted_book_blocker = false;
+
+        if ($user_exists && $user_trash) {
+            $restore_warnings[] = 'nhân viên lập phiếu đang ở trạng thái đã thu hồi';
+        } elseif (!$user_exists) {
+            $restore_warnings[] = 'nhân viên lập phiếu không còn tồn tại';
+        }
+
+        $needed_by_book = [];
+        foreach ($details as $ct) {
+            $s_id = (int) ($ct['sach_id'] ?? 0);
+            $qty  = (int) ($ct['so_luong'] ?? 0);
+            if ($s_id > 0 && $qty > 0) {
+                $needed_by_book[$s_id] = [
+                    'qty'      => ($needed_by_book[$s_id]['qty'] ?? 0) + $qty,
+                    'ten_sach' => (string) ($ct['ten_sach'] ?? ('Sách #' . $s_id)),
+                    'exists'   => !empty($ct['sach_exists_id']),
+                    'deleted'  => ((int) ($ct['sach_deleted_at'] ?? 0) === 1),
+                    'status'   => (string) ($ct['sach_trang_thai'] ?? ''),
+                    'ton_kho'  => (int) ($ct['sach_ton_kho'] ?? 0),
+                ];
+            }
+        }
+
+        if ($should_deduct) {
+            foreach ($needed_by_book as $s_id => $b_info) {
+                if (!$b_info['exists']) {
+                    $restore_blockers[] = 'đầu sách #' . $s_id . ' không còn tồn tại';
+                    continue;
+                }
+                if ($b_info['deleted']) {
+                    $has_deleted_book_blocker = true;
+                    $restore_blockers[]       = 'sách "' . $b_info['ten_sach'] . '" đang ở trạng thái đã thu hồi';
+                }
+                if ($b_info['status'] === 'Sách hỏng') {
+                    $restore_blockers[] = 'sách "' . $b_info['ten_sach'] . '" đang báo hỏng';
+                }
+                if ($b_info['ton_kho'] < $b_info['qty']) {
+                    $restore_blockers[] = 'sách "' . $b_info['ten_sach'] . '" chỉ còn ' . $b_info['ton_kho'] . '/' . $b_info['qty'] . ' quyển khả dụng';
+                }
+            }
+        } else {
+            $deleted_book_names = [];
+            foreach ($needed_by_book as $s_id => $b_info) {
+                if (!$b_info['exists']) {
+                    $deleted_book_names[] = 'Sách #' . $s_id . ' (không tồn tại)';
+                } elseif ($b_info['deleted']) {
+                    $deleted_book_names[] = $b_info['ten_sach'];
+                }
+            }
+            if (!empty($deleted_book_names)) {
+                $restore_warnings[] = 'sách đã thu hồi/không tồn tại (' . implode(', ', $deleted_book_names) . ')';
+            }
+        }
+
+        $can_restore = empty($restore_blockers);
+
+        $pm['ma_phieu']                 = sprintf('PM%03d', $pm_id);
+        $pm['trang_thai_hien_tai']      = $trang_thai_ht;
+        $pm['chi_tiet']                 = $details;
+        $pm['return_total']             = $total_ret;
+        $pm['return_active']            = $active_ret;
+        $pm['return_trash']             = $trash_ret;
+        $pm['can_delete']               = $can_delete ? 1 : 0;
+        $pm['should_deduct_stock']      = $should_deduct ? 1 : 0;
+        $pm['user_exists']              = $user_exists ? 1 : 0;
+        $pm['user_trash']               = $user_trash ? 1 : 0;
+        $pm['can_restore']              = $can_restore ? 1 : 0;
+        $pm['has_deleted_book_blocker'] = $has_deleted_book_blocker ? 1 : 0;
+        $pm['restore_blockers']         = $restore_blockers;
+        $pm['restore_warnings']         = $restore_warnings;
+
+        return $pm;
+    }
+
+    private function getTrashFilterState(BorrowModel $model, string $today): array
+    {
+        $keyword    = trim((string) $this->request->getGet('keyword'));
+        $trang_thai = trim((string) $this->request->getGet('trang_thai'));
+
+        $limit = (int) ($this->request->getGet('limit') ?? 10);
+        if (!in_array($limit, [10, 25, 50], true)) {
+            $limit = 10;
+        }
+
+        $total_rows = $model->countTrashedBorrows($keyword, $trang_thai, $today);
+        $total_page = max(1, (int) ceil($total_rows / $limit));
+
+        $page = (int) ($this->request->getGet('page') ?? 1);
+        if ($page < 1) {
+            $page = 1;
+        }
+        if ($page > $total_page) {
+            $page = $total_page;
+        }
+
+        $offset            = ($page - 1) * $limit;
+        $rawList           = $model->getTrashedBorrows($keyword, $trang_thai, $today, $limit, $offset);
+        $pm_ids            = array_column($rawList, 'id');
+        $map_chi_tiet      = $model->getChiTietMap($pm_ids, true);
+        $map_return_counts = $model->getAllReturnCountsMap($pm_ids);
+
+        $ds_phieu_muon = array_map(
+            fn (array $pm): array => $this->formatTrashedBorrowRow($pm, $map_chi_tiet, $map_return_counts, $today),
+            $rawList
+        );
+
+        return [
+            'ds_phieu_muon' => $ds_phieu_muon,
+            'keyword'       => $keyword,
+            'trang_thai'    => $trang_thai,
+            'limit'         => $limit,
+            'total_rows'    => $total_rows,
+            'total_page'    => $total_page,
+            'page'          => $page,
+        ];
+    }
+
+    public function index()
+    {
+        $model      = new BorrowModel();
+        $today      = date('Y-m-d');
+        $defaultDue = date('Y-m-d', strtotime('+14 days'));
+        $state      = $this->getBorrowFilterState($model, $today);
+
+        return view('Borrow-book/index', array_merge($state, [
+            'title'       => 'Quản lý phiếu mượn',
+            'ds_users'    => $model->getAllUsers(),
+            'ds_sach'     => $model->getAllBooks(),
+            'next_code'   => $model->getNextCode(),
+            'today'       => $today,
+            'default_due' => $defaultDue,
+        ]));
+    }
+
+    // API nội bộ trả JSON cho Fetch API lọc danh sách phiếu mượn không reload trang
+    public function filter()
+    {
+        try {
+            $model = new BorrowModel();
+            $today = date('Y-m-d');
+            $state = $this->getBorrowFilterState($model, $today);
+
+            return $this->response->setJSON([
+                'ok'            => true,
+                'data'          => $state['ds_phieu_muon'],
+                'trashed_count' => $state['trashed_count'],
+                'pagination'    => [
+                    'page'       => $state['page'],
+                    'limit'      => $state['limit'],
+                    'total_rows' => $state['total_rows'],
+                    'total_page' => $state['total_page'],
+                    'showing'    => count($state['ds_phieu_muon']),
+                ],
+                'filters'       => [
+                    'keyword'    => $state['keyword'],
+                    'trang_thai' => $state['trang_thai'],
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách phiếu mượn: ' . $e->getMessage(),
+            ]);
+        }
     }
 
     public function handle()
@@ -118,46 +324,45 @@ class BorrowController extends BaseController
     // DANH SÁCH PHIẾU MƯỢN ĐÃ THU HỒI
     public function trash()
     {
-        $model      = new BorrowModel();
-        $today      = date('Y-m-d');
-        $keyword    = trim((string) $this->request->getGet('keyword'));
-        $trang_thai = trim((string) $this->request->getGet('trang_thai'));
+        $model = new BorrowModel();
+        $today = date('Y-m-d');
+        $state = $this->getTrashFilterState($model, $today);
 
-        $limit = (int) ($this->request->getGet('limit') ?? 10);
-        if (!in_array($limit, [10, 25, 50], true)) {
-            $limit = 10;
+        return view('Borrow-book/trash', array_merge($state, [
+            'title' => 'Phiếu mượn đã thu hồi',
+            'today' => $today,
+        ]));
+    }
+
+    // API nội bộ trả JSON cho Fetch API lọc phiếu mượn đã thu hồi không reload trang
+    public function filterTrash()
+    {
+        try {
+            $model = new BorrowModel();
+            $today = date('Y-m-d');
+            $state = $this->getTrashFilterState($model, $today);
+
+            return $this->response->setJSON([
+                'ok'         => true,
+                'data'       => $state['ds_phieu_muon'],
+                'pagination' => [
+                    'page'       => $state['page'],
+                    'limit'      => $state['limit'],
+                    'total_rows' => $state['total_rows'],
+                    'total_page' => $state['total_page'],
+                    'showing'    => count($state['ds_phieu_muon']),
+                ],
+                'filters'    => [
+                    'keyword'    => $state['keyword'],
+                    'trang_thai' => $state['trang_thai'],
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách phiếu mượn đã thu hồi: ' . $e->getMessage(),
+            ]);
         }
-
-        $total_rows = $model->countTrashedBorrows($keyword, $trang_thai, $today);
-        $total_page = max(1, (int) ceil($total_rows / $limit));
-
-        $page = (int) ($this->request->getGet('page') ?? 1);
-        if ($page < 1) {
-            $page = 1;
-        }
-        if ($page > $total_page) {
-            $page = $total_page;
-        }
-
-        $offset            = ($page - 1) * $limit;
-        $ds_phieu_muon     = $model->getTrashedBorrows($keyword, $trang_thai, $today, $limit, $offset);
-        $pm_ids            = array_column($ds_phieu_muon, 'id');
-        $map_chi_tiet      = $model->getChiTietMap($pm_ids, true);
-        $map_return_counts = $model->getAllReturnCountsMap($pm_ids);
-
-        return view('Borrow-book/trash', [
-            'title'             => 'Phiếu mượn đã thu hồi',
-            'ds_phieu_muon'     => $ds_phieu_muon,
-            'map_chi_tiet'      => $map_chi_tiet,
-            'map_return_counts' => $map_return_counts,
-            'keyword'           => $keyword,
-            'trang_thai'        => $trang_thai,
-            'limit'             => $limit,
-            'total_rows'        => $total_rows,
-            'total_page'        => $total_page,
-            'page'              => $page,
-            'today'             => $today,
-        ]);
     }
 
     // XỬ LÝ KHÔI PHỤC & XÓA HẲN

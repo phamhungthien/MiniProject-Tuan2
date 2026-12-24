@@ -52,6 +52,108 @@ class AccountController extends BaseController
         ]);
     }
 
+    // API lọc & phân trang tài khoản đang hoạt động (JSON)
+    public function filter()
+    {
+        try {
+            $model      = new AccountModel();
+            $keyword    = trim((string) $this->request->getGet('keyword'));
+            $vai_tro    = trim((string) $this->request->getGet('vai_tro'));
+            $trang_thai = trim((string) $this->request->getGet('trang_thai'));
+
+            $limit = (int) ($this->request->getGet('limit') ?? 10);
+            if (!in_array($limit, [10, 25, 50], true)) {
+                $limit = 10;
+            }
+
+            $total_rows = $model->countAccount($keyword, $vai_tro, $trang_thai);
+            $total_page = max(1, (int) ceil($total_rows / $limit));
+
+            $page = (int) ($this->request->getGet('page') ?? 1);
+            if ($page < 1) {
+                $page = 1;
+            }
+            if ($page > $total_page) {
+                $page = $total_page;
+            }
+
+            $offset     = ($page - 1) * $limit;
+            $ds_account = $model->getAccount($keyword, $vai_tro, $trang_thai, $limit, $offset);
+
+            return $this->response->setJSON([
+                'ok'         => true,
+                'data'       => $ds_account,
+                'pagination' => [
+                    'page'       => $page,
+                    'limit'      => $limit,
+                    'total_rows' => $total_rows,
+                    'total_page' => $total_page,
+                    'showing'    => count($ds_account),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách tài khoản: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    // API lọc & phân trang tài khoản đã thu hồi (JSON)
+    public function filterTrash()
+    {
+        try {
+            $model      = new AccountModel();
+            $keyword    = trim((string) $this->request->getGet('keyword'));
+            $vai_tro    = trim((string) $this->request->getGet('vai_tro'));
+            $trang_thai = trim((string) $this->request->getGet('trang_thai'));
+
+            $limit = (int) ($this->request->getGet('limit') ?? 10);
+            if (!in_array($limit, [10, 25, 50], true)) {
+                $limit = 10;
+            }
+
+            $total_rows = $model->countTrashedAccounts($keyword, $vai_tro, $trang_thai);
+            $total_page = max(1, (int) ceil($total_rows / $limit));
+
+            $page = (int) ($this->request->getGet('page') ?? 1);
+            if ($page < 1) {
+                $page = 1;
+            }
+            if ($page > $total_page) {
+                $page = $total_page;
+            }
+
+            $offset     = ($page - 1) * $limit;
+            $ds_account = $model->getTrashedAccounts($keyword, $vai_tro, $trang_thai, $limit, $offset);
+
+            foreach ($ds_account as &$acc) {
+                $ownerExists         = !empty($acc['owner_id']);
+                $ownerTrash          = $ownerExists && ((int) ($acc['user_deleted'] ?? 0) === 1);
+                $acc['owner_exists'] = $ownerExists ? 1 : 0;
+                $acc['owner_trash']  = $ownerTrash ? 1 : 0;
+            }
+            unset($acc);
+
+            return $this->response->setJSON([
+                'ok'         => true,
+                'data'       => $ds_account,
+                'pagination' => [
+                    'page'       => $page,
+                    'limit'      => $limit,
+                    'total_rows' => $total_rows,
+                    'total_page' => $total_page,
+                    'showing'    => count($ds_account),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách tài khoản đã thu hồi: ' . $e->getMessage(),
+            ]);
+        }
+    }
+    
     public function handle()
     {
         $model       = new AccountModel();
@@ -62,12 +164,17 @@ class AccountController extends BaseController
         try {
             // 1. THÊM MỚI & 2. CHỈNH SỬA
             if ($action_type === 'add' || ($action_type === 'edit' && $id > 0)) {
-                $existing = null;
+                $existing             = null;
+                $isExistingSuperAdmin = false;
+
                 if ($action_type === 'edit') {
                     $existing = $model->where('deleted_at', 0)->find($id);
                     if (!$existing) {
                         return redirect()->back()->with('error', 'Không tìm thấy tài khoản cần chỉnh sửa!');
                     }
+
+                    $existingOwner        = $model->findUserById((int) $existing['user_id']);
+                    $isExistingSuperAdmin = $existingOwner && ($existingOwner['vai_tro'] ?? '') === 'super_admin';
                 }
 
                 $user_id    = (int) ($postData['user_id'] ?? 0);
@@ -75,8 +182,9 @@ class AccountController extends BaseController
                 $trang_thai = trim((string) ($postData['trang_thai'] ?? ''));
                 $password   = trim((string) ($postData['password'] ?? ''));
 
-                $formErrors = [];
-                $excludeId  = ($action_type === 'edit') ? $id : 0;
+                $formErrors         = [];
+                $excludeId          = ($action_type === 'edit') ? $id : 0;
+                $isTargetSuperAdmin = false;
 
                 if ($user_id <= 0) {
                     $formErrors['user_id'] = 'Vui lòng chọn nhân viên để lập tài khoản.';
@@ -87,6 +195,8 @@ class AccountController extends BaseController
                     } elseif ((int) ($userRow['deleted_at'] ?? 0) === 1) {
                         $formErrors['user_id'] = 'Nhân viên này đang ở trạng thái đã thu hồi, vui lòng khôi phục trước khi gán tài khoản.';
                     } else {
+                        $isTargetSuperAdmin = ($userRow['vai_tro'] ?? '') === 'super_admin';
+
                         $dupUser = $model->findAccountByUserId($user_id, $excludeId);
                         if ($dupUser) {
                             $formErrors['user_id'] = ((int) $dupUser['deleted_at'] === 1)
@@ -119,7 +229,14 @@ class AccountController extends BaseController
                     $formErrors['password'] = 'Mật khẩu mới phải có ít nhất 6 ký tự.';
                 }
 
-                if (!in_array($trang_thai, ['Hoạt động', 'Khóa'], true)) {
+                $isProtectedStatus = $isExistingSuperAdmin || $isTargetSuperAdmin;
+                if ($isProtectedStatus) {
+                    if ($trang_thai === '') {
+                        $trang_thai = 'Hoạt động';
+                    } elseif ($trang_thai !== 'Hoạt động') {
+                        $formErrors['trang_thai'] = 'Tài khoản Super Admin luôn ở trạng thái Hoạt động, không thể chuyển sang Khóa.';
+                    }
+                } elseif (!in_array($trang_thai, ['Hoạt động', 'Khóa'], true)) {
                     $formErrors['trang_thai'] = 'Trạng thái tài khoản không hợp lệ.';
                 }
 
@@ -128,7 +245,7 @@ class AccountController extends BaseController
                     $oldInput = [
                         'user_id'    => (string) ($postData['user_id'] ?? ''),
                         'username'   => (string) ($postData['username'] ?? ''),
-                        'trang_thai' => (string) ($postData['trang_thai'] ?? ''),
+                        'trang_thai' => $isProtectedStatus ? 'Hoạt động' : (string) ($postData['trang_thai'] ?? ''),
                     ];
 
                     return redirect()->back()
@@ -176,6 +293,11 @@ class AccountController extends BaseController
                 $existing = $model->where('deleted_at', 0)->find($id);
                 if (!$existing) {
                     return redirect()->back()->with('error', 'Tài khoản không tồn tại hoặc đã bị xóa!');
+                }
+
+                $owner = $model->findUserById((int) $existing['user_id']);
+                if ($owner && ($owner['vai_tro'] ?? '') === 'super_admin') {
+                    return redirect()->back()->with('error', 'Tài khoản Super Admin chỉ được xem và sửa, không thể xóa mềm!');
                 }
 
                 $currentUserId = (int) (session()->get('user_id') ?? 0);
@@ -251,6 +373,7 @@ class AccountController extends BaseController
         $trang_thai = trim((string) ($postData['return_trang_thai'] ?? ''));
         $limit      = (int) ($postData['return_limit'] ?? 10);
         $page       = max(1, (int) ($postData['return_page'] ?? 1));
+        
         if (!in_array($limit, [10, 25, 50], true)) {
             $limit = 10;
         }
@@ -329,6 +452,12 @@ class AccountController extends BaseController
             }
 
             // 2. XÓA HẲN (DELETE accounts — giữ nguyên bảng users)
+
+            $owner = $model->findUserById($userId);
+            if ($owner && ($owner['vai_tro'] ?? '') === 'super_admin') {
+                return redirect()->to($redirectUrl)->with('error', 'Tài khoản Super Admin chỉ được xem và sửa, không thể xóa hẳn!');
+            }
+
             $currentUserId = (int) (session()->get('user_id') ?? 0);
             if ($currentUserId > 0 && $userId === $currentUserId) {
                 return redirect()->to($redirectUrl)->with('error', 'Không thể xóa hẳn tài khoản đang đăng nhập!');

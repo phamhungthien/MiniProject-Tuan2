@@ -8,19 +8,40 @@ use DateTime;
 
 class ReturnController extends BaseController
 {
-    public function index()
+    private function parseFilterDate(string $dateStr): string
     {
-        $model    = new ReturnModel();
-        $today    = date('Y-m-d');
-        $keyword  = trim((string) $this->request->getGet('keyword'));
-        $ngay_loc = trim((string) $this->request->getGet('ngay_tra'));
-
-        if ($ngay_loc !== '') {
-            $dt = DateTime::createFromFormat('Y-m-d', $ngay_loc);
-            if ($dt === false || $dt->format('Y-m-d') !== $ngay_loc) {
-                $ngay_loc = '';
-            }
+        $dateStr = trim($dateStr);
+        if ($dateStr === '') {
+            return '';
         }
+
+        $dt = DateTime::createFromFormat('Y-m-d', $dateStr);
+        return ($dt !== false && $dt->format('Y-m-d') === $dateStr) ? $dateStr : '';
+    }
+
+    private function formatReturnRow(array $pt, array $mapChiTietTra): array
+    {
+        $pt_id        = (int) $pt['id'];
+        $pm_id        = (int) $pt['phieu_muon_id'];
+        $han_tra_ymd  = !empty($pt['han_tra']) ? substr((string) $pt['han_tra'], 0, 10) : '';
+        $ngay_tra_ymd = !empty($pt['ngay_tra']) ? substr((string) $pt['ngay_tra'], 0, 10) : '';
+        $is_late      = ($han_tra_ymd !== '' && $ngay_tra_ymd !== '' && $ngay_tra_ymd > $han_tra_ymd);
+        $pm_deleted   = (int) ($pt['pm_deleted_at'] ?? 0) === 1;
+
+        $pt['ma_phieu_tra']  = sprintf('PT%03d', $pt_id);
+        $pt['ma_phieu_muon'] = sprintf('PM%03d', $pm_id);
+        $pt['has_han_tra']   = ($han_tra_ymd !== '') ? 1 : 0;
+        $pt['is_late']       = $is_late ? 1 : 0;
+        $pt['pm_deleted']    = $pm_deleted ? 1 : 0;
+        $pt['chi_tiet']      = $mapChiTietTra[$pt_id] ?? [];
+
+        return $pt;
+    }
+
+    private function getReturnFilterState(ReturnModel $model): array
+    {
+        $keyword  = trim((string) $this->request->getGet('keyword'));
+        $ngay_loc = $this->parseFilterDate((string) $this->request->getGet('ngay_tra'));
 
         $limit = (int) ($this->request->getGet('limit') ?? 10);
         if (!in_array($limit, [10, 25, 50], true)) {
@@ -39,27 +60,213 @@ class ReturnController extends BaseController
         }
 
         $offset           = ($page - 1) * $limit;
-        $ds_phieu_tra     = $model->getReturns($keyword, $ngay_loc, $limit, $offset);
-        $pt_ids           = array_column($ds_phieu_tra, 'id');
+        $rawList          = $model->getReturns($keyword, $ngay_loc, $limit, $offset);
+        $pt_ids           = array_column($rawList, 'id');
         $map_chi_tiet_tra = $model->getChiTietTraMap($pt_ids);
         $trashed_count    = $model->countTrashedReturns();
 
-        return view('Returns/index', [
+        $ds_phieu_tra = array_map(
+            fn (array $pt): array => $this->formatReturnRow($pt, $map_chi_tiet_tra),
+            $rawList
+        );
+
+        return [
+            'ds_phieu_tra'  => $ds_phieu_tra,
+            'keyword'       => $keyword,
+            'ngay_loc'      => $ngay_loc,
+            'limit'         => $limit,
+            'total_rows'    => $total_rows,
+            'total_page'    => $total_page,
+            'page'          => $page,
+            'trashed_count' => $trashed_count,
+        ];
+    }
+
+    private function formatTrashedReturnRow(
+        array $pt,
+        array $mapChiTietTra,
+        array $mapActiveReturnPm
+    ): array {
+        $pt_id        = (int) $pt['id'];
+        $pm_id        = (int) $pt['phieu_muon_id'];
+        $pm_code      = sprintf('PM%03d', $pm_id);
+        $pm_exists    = !empty($pt['pm_exists_id']);
+        $pm_deleted   = $pm_exists && ((int) ($pt['pm_deleted_at'] ?? 0) === 1);
+        $pm_status    = (string) ($pt['pm_trang_thai'] ?? '');
+        $active_ret   = $mapActiveReturnPm[$pm_id] ?? null;
+        $has_other_pt = !empty($active_ret);
+
+        $han_tra_ymd  = !empty($pt['han_tra']) ? substr((string) $pt['han_tra'], 0, 10) : '';
+        $ngay_tra_ymd = !empty($pt['ngay_tra']) ? substr((string) $pt['ngay_tra'], 0, 10) : '';
+        $is_late      = ($han_tra_ymd !== '' && $ngay_tra_ymd !== '' && $ngay_tra_ymd > $han_tra_ymd);
+
+        $details          = $mapChiTietTra[$pt_id] ?? [];
+        $restore_blockers = [];
+        $restore_warnings = [];
+        $restored_qty     = 0;
+        $lost_damaged_qty = 0;
+
+        if (!$pm_exists) {
+            $pm_badge_class     = 'bg-danger';
+            $pm_badge_text      = 'Không tồn tại';
+            $restore_blockers[] = 'phiếu mượn liên kết không còn tồn tại trong hệ thống';
+        } elseif ($pm_deleted) {
+            $pm_badge_class     = 'bg-warning text-dark';
+            $pm_badge_text      = 'Đã thu hồi';
+            $restore_blockers[] = 'phiếu mượn liên kết (' . $pm_code . ') đang ở trạng thái đã thu hồi';
+        } elseif ($has_other_pt) {
+            $pm_badge_class     = 'bg-danger';
+            $pm_badge_text      = 'Đã có ' . $active_ret['first_code'];
+            $restore_blockers[] = 'phiếu mượn ' . $pm_code . ' đã có phiếu trả đang hoạt động (' . $active_ret['first_code'] . ')';
+        } elseif ($pm_status === 'Đã trả') {
+            $pm_badge_class     = 'bg-danger';
+            $pm_badge_text      = 'Đang ở Đã trả';
+            $restore_blockers[] = 'phiếu mượn ' . $pm_code . ' đang ở trạng thái Đã trả';
+        } else {
+            $pm_badge_class = 'bg-success';
+            $pm_badge_text  = $pm_status !== '' ? $pm_status : 'Đang hoạt động';
+        }
+
+        $seen_missing = [];
+        foreach ($details as $ct) {
+            $s_id      = (int) ($ct['sach_id'] ?? 0);
+            $sl        = (int) ($ct['so_luong'] ?? 0);
+            $tt        = (string) ($ct['tinh_trang'] ?? 'Bình thường');
+            $s_exists  = !empty($ct['sach_exists_id']);
+            $s_deleted = $s_exists && ((int) ($ct['sach_deleted_at'] ?? 0) === 1);
+
+            if (!$s_exists) {
+                $key = 'missing_' . $s_id;
+                if (!isset($seen_missing[$key])) {
+                    $seen_missing[$key] = true;
+                    $restore_warnings[] = 'sách #' . $s_id . ' không còn tồn tại';
+                }
+                continue;
+            }
+
+            if ($s_deleted) {
+                $key = 'deleted_' . $s_id;
+                if (!isset($seen_missing[$key])) {
+                    $seen_missing[$key] = true;
+                    $restore_warnings[] = 'sách "' . ($ct['ten_sach'] ?? ('Sách #' . $s_id)) . '" đang ở trạng thái đã thu hồi';
+                }
+            }
+
+            if ($tt !== 'Mất / Hư hỏng nặng') {
+                $restored_qty += $sl;
+            } else {
+                $lost_damaged_qty += $sl;
+            }
+        }
+
+        $can_restore = empty($restore_blockers);
+
+        $pt['ma_phieu_tra']     = sprintf('PT%03d', $pt_id);
+        $pt['ma_phieu_muon']    = $pm_code;
+        $pt['chi_tiet']         = $details;
+        $pt['pm_exists']        = $pm_exists ? 1 : 0;
+        $pt['pm_deleted']       = $pm_deleted ? 1 : 0;
+        $pt['pm_badge_class']   = $pm_badge_class;
+        $pt['pm_status_label']  = $pm_badge_text;
+        $pt['has_han_tra']      = ($han_tra_ymd !== '') ? 1 : 0;
+        $pt['is_late']          = $is_late ? 1 : 0;
+        $pt['can_restore']      = $can_restore ? 1 : 0;
+        $pt['restore_blockers'] = $restore_blockers;
+        $pt['restore_warnings'] = $restore_warnings;
+        $pt['restored_qty']     = $restored_qty;
+        $pt['lost_damaged_qty'] = $lost_damaged_qty;
+
+        return $pt;
+    }
+
+    private function getTrashFilterState(ReturnModel $model): array
+    {
+        $keyword  = trim((string) $this->request->getGet('keyword'));
+        $ngay_loc = $this->parseFilterDate((string) $this->request->getGet('ngay_tra'));
+
+        $limit = (int) ($this->request->getGet('limit') ?? 10);
+        if (!in_array($limit, [10, 25, 50], true)) {
+            $limit = 10;
+        }
+
+        $total_rows = $model->countTrashedReturns($keyword, $ngay_loc);
+        $total_page = max(1, (int) ceil($total_rows / $limit));
+
+        $page = (int) ($this->request->getGet('page') ?? 1);
+        if ($page < 1) {
+            $page = 1;
+        }
+        if ($page > $total_page) {
+            $page = $total_page;
+        }
+
+        $offset               = ($page - 1) * $limit;
+        $rawList              = $model->getTrashedReturns($keyword, $ngay_loc, $limit, $offset);
+        $pt_ids               = array_column($rawList, 'id');
+        $pm_ids               = array_column($rawList, 'phieu_muon_id');
+        $map_chi_tiet_tra     = $model->getChiTietTraMap($pt_ids, true);
+        $map_active_return_pm = $model->getActiveReturnInfoByBorrowMap($pm_ids);
+
+        $ds_phieu_tra = array_map(
+            fn (array $pt): array => $this->formatTrashedReturnRow($pt, $map_chi_tiet_tra, $map_active_return_pm),
+            $rawList
+        );
+
+        return [
+            'ds_phieu_tra' => $ds_phieu_tra,
+            'keyword'      => $keyword,
+            'ngay_loc'     => $ngay_loc,
+            'limit'        => $limit,
+            'total_rows'   => $total_rows,
+            'total_page'   => $total_page,
+            'page'         => $page,
+        ];
+    }
+
+    public function index()
+    {
+        $model = new ReturnModel();
+        $today = date('Y-m-d');
+        $state = $this->getReturnFilterState($model);
+
+        return view('Returns/index', array_merge($state, [
             'title'             => 'Quản lý phiếu trả',
-            'ds_phieu_tra'      => $ds_phieu_tra,
-            'map_chi_tiet_tra'  => $map_chi_tiet_tra,
             'ds_phieu_muon_all' => $model->getAllBorrows(),
             'map_pm_books'      => $model->getBorrowBooksMap(),
-            'keyword'           => $keyword,
-            'ngay_loc'          => $ngay_loc,
-            'limit'             => $limit,
-            'total_rows'        => $total_rows,
-            'total_page'        => $total_page,
-            'page'              => $page,
             'next_code'         => $model->getNextCode(),
             'today'             => $today,
-            'trashed_count'     => $trashed_count,
-        ]);
+        ]));
+    }
+
+    // API nội bộ trả JSON cho Fetch API lọc danh sách phiếu trả không reload trang
+    public function filter()
+    {
+        try {
+            $model = new ReturnModel();
+            $state = $this->getReturnFilterState($model);
+
+            return $this->response->setJSON([
+                'ok'            => true,
+                'data'          => $state['ds_phieu_tra'],
+                'trashed_count' => $state['trashed_count'],
+                'pagination'    => [
+                    'page'       => $state['page'],
+                    'limit'      => $state['limit'],
+                    'total_rows' => $state['total_rows'],
+                    'total_page' => $state['total_page'],
+                    'showing'    => count($state['ds_phieu_tra']),
+                ],
+                'filters'       => [
+                    'keyword'  => $state['keyword'],
+                    'ngay_tra' => $state['ngay_loc'],
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách phiếu trả: ' . $e->getMessage(),
+            ]);
+        }
     }
 
     public function handle()
@@ -134,54 +341,44 @@ class ReturnController extends BaseController
     // DANH SÁCH PHIẾU TRẢ ĐÃ THU HỒI
     public function trash()
     {
-        $model    = new ReturnModel();
-        $today    = date('Y-m-d');
-        $keyword  = trim((string) $this->request->getGet('keyword'));
-        $ngay_loc = trim((string) $this->request->getGet('ngay_tra'));
+        $model = new ReturnModel();
+        $today = date('Y-m-d');
+        $state = $this->getTrashFilterState($model);
 
-        if ($ngay_loc !== '') {
-            $dt = DateTime::createFromFormat('Y-m-d', $ngay_loc);
-            if ($dt === false || $dt->format('Y-m-d') !== $ngay_loc) {
-                $ngay_loc = '';
-            }
+        return view('Returns/trash', array_merge($state, [
+            'title' => 'Phiếu trả đã thu hồi',
+            'today' => $today,
+        ]));
+    }
+
+    // API nội bộ trả JSON cho Fetch API lọc phiếu trả đã thu hồi không reload trang
+    public function filterTrash()
+    {
+        try {
+            $model = new ReturnModel();
+            $state = $this->getTrashFilterState($model);
+
+            return $this->response->setJSON([
+                'ok'         => true,
+                'data'       => $state['ds_phieu_tra'],
+                'pagination' => [
+                    'page'       => $state['page'],
+                    'limit'      => $state['limit'],
+                    'total_rows' => $state['total_rows'],
+                    'total_page' => $state['total_page'],
+                    'showing'    => count($state['ds_phieu_tra']),
+                ],
+                'filters'    => [
+                    'keyword'  => $state['keyword'],
+                    'ngay_tra' => $state['ngay_loc'],
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách phiếu trả đã thu hồi: ' . $e->getMessage(),
+            ]);
         }
-
-        $limit = (int) ($this->request->getGet('limit') ?? 10);
-        if (!in_array($limit, [10, 25, 50], true)) {
-            $limit = 10;
-        }
-
-        $total_rows = $model->countTrashedReturns($keyword, $ngay_loc);
-        $total_page = max(1, (int) ceil($total_rows / $limit));
-
-        $page = (int) ($this->request->getGet('page') ?? 1);
-        if ($page < 1) {
-            $page = 1;
-        }
-        if ($page > $total_page) {
-            $page = $total_page;
-        }
-
-        $offset                = ($page - 1) * $limit;
-        $ds_phieu_tra          = $model->getTrashedReturns($keyword, $ngay_loc, $limit, $offset);
-        $pt_ids                = array_column($ds_phieu_tra, 'id');
-        $pm_ids                = array_column($ds_phieu_tra, 'phieu_muon_id');
-        $map_chi_tiet_tra      = $model->getChiTietTraMap($pt_ids, true);
-        $map_active_return_pm  = $model->getActiveReturnInfoByBorrowMap($pm_ids);
-
-        return view('Returns/trash', [
-            'title'                => 'Phiếu trả đã thu hồi',
-            'ds_phieu_tra'         => $ds_phieu_tra,
-            'map_chi_tiet_tra'     => $map_chi_tiet_tra,
-            'map_active_return_pm' => $map_active_return_pm,
-            'keyword'              => $keyword,
-            'ngay_loc'             => $ngay_loc,
-            'limit'                => $limit,
-            'total_rows'           => $total_rows,
-            'total_page'           => $total_page,
-            'page'                 => $page,
-            'today'                => $today,
-        ]);
     }
 
     // XỬ LÝ KHÔI PHỤC & XÓA HẲN
@@ -193,13 +390,7 @@ class ReturnController extends BaseController
         $id          = (int) ($postData['id'] ?? 0);
 
         $keyword  = trim((string) ($postData['return_keyword'] ?? ''));
-        $ngay_loc = trim((string) ($postData['return_ngay_tra'] ?? ''));
-        if ($ngay_loc !== '') {
-            $dt = DateTime::createFromFormat('Y-m-d', $ngay_loc);
-            if ($dt === false || $dt->format('Y-m-d') !== $ngay_loc) {
-                $ngay_loc = '';
-            }
-        }
+        $ngay_loc = $this->parseFilterDate((string) ($postData['return_ngay_tra'] ?? ''));
 
         $limit = (int) ($postData['return_limit'] ?? 10);
         $page  = max(1, (int) ($postData['return_page'] ?? 1));

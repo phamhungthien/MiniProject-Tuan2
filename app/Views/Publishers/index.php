@@ -16,8 +16,14 @@ $form_id       = (int) (session()->getFlashdata('form_id') ?? 0);
 $raw_old       = session()->getFlashdata('form_old');
 $form_old      = (is_array($raw_old) && !empty($raw_old)) ? $raw_old : null;
 $trashed_count = (int) ($trashed_count ?? 0);
+$has_filters   = ($keyword !== '' || ($limit ?? 10) != 10);
 $reopen_item   = null;
 $items_map     = [];
+
+$toast_success = session()->getFlashdata('success');
+$toast_error   = session()->getFlashdata('error');
+$toast_msg     = $toast_error ?: $toast_success;
+$toast_class   = $toast_error ? 'text-bg-danger' : 'text-bg-success';
 ?>
 <?= $this->extend('Layouts/admin') ?>
 
@@ -42,16 +48,16 @@ $items_map     = [];
 <div class="app-content">
     <div class="container-fluid">
         <!-- THÔNG BÁO LỖI / THÀNH CÔNG -->
-        <?php if (session()->getFlashdata('error')): ?>
+        <?php if ($toast_error): ?>
             <div class="alert alert-danger alert-dismissible fade show">
-                <?= esc(session()->getFlashdata('error')) ?>
+                <?= esc($toast_error) ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         <?php endif; ?>
 
-        <?php if (session()->getFlashdata('success')): ?>
+        <?php if ($toast_success): ?>
             <div class="alert alert-success fade show d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div><?= esc(session()->getFlashdata('success')) ?></div>
+                <div><?= esc($toast_success) ?></div>
                 <div class="d-flex align-items-center gap-2">
                     <?php if (session()->getFlashdata('show_trash_link')): ?>
                         <a href="<?= base_url('publishers/trash') ?>" class="btn btn-sm btn-outline-danger">
@@ -63,15 +69,21 @@ $items_map     = [];
             </div>
         <?php endif; ?>
 
-        <!-- TÌM KIẾM -->
+        <div class="alert alert-danger alert-dismissible fade show d-none" id="ajaxErrorAlert">
+            <span id="ajaxErrorText"></span>
+            <button type="button" class="btn-close" id="btnCloseAjaxError" aria-label="Đóng"></button>
+        </div>
+
+        <!-- TÌM KIẾM (AJAX) -->
         <div class="card mb-4">
             <div class="card-body">
-                <form method="GET" action="<?= base_url('publishers') ?>">
+                <form method="GET" action="<?= base_url('publishers') ?>" id="publisherFilterForm">
                     <div class="row g-2 align-items-center">
                         <div class="col-md-7">
                             <div class="input-group">
-                                <input type="text" name="keyword" class="form-control"
-                                       placeholder="Nhập mã NXB, tên, email hoặc SĐT..." value="<?= esc($keyword) ?>">
+                                <input type="text" name="keyword" id="filter_keyword" class="form-control"
+                                       placeholder="Nhập mã NXB, tên, email hoặc SĐT..." value="<?= esc($keyword) ?>"
+                                       autocomplete="off">
                                 <button class="btn btn-primary" type="submit">
                                     <i class="bi bi-search"></i> Tìm
                                 </button>
@@ -79,27 +91,25 @@ $items_map     = [];
                         </div>
 
                         <div class="col-md-2">
-                            <select name="limit" class="form-select" onchange="this.form.submit()" title="Số bản ghi mỗi trang">
+                            <select name="limit" id="filter_limit" class="form-select filter-auto" title="Số bản ghi mỗi trang">
                                 <option value="10" <?= ($limit ?? 10) == 10 ? 'selected' : '' ?>>10 dòng / trang</option>
                                 <option value="25" <?= ($limit ?? 10) == 25 ? 'selected' : '' ?>>25 dòng / trang</option>
                                 <option value="50" <?= ($limit ?? 10) == 50 ? 'selected' : '' ?>>50 dòng / trang</option>
                             </select>
                         </div>
 
-                        <?php if ($keyword !== '' || ($limit ?? 10) != 10): ?>
-                            <div class="col-md-3">
-                                <a href="<?= base_url('publishers') ?>"
-                                   class="btn btn-outline-danger w-100" title="Đặt lại">
-                                    <i class="bi bi-arrow-counterclockwise"></i> Đặt lại
-                                </a>
-                            </div>
-                        <?php endif; ?>
+                        <div class="col-md-3 d-flex align-items-center gap-2">
+                            <a href="<?= base_url('publishers') ?>" class="btn btn-outline-danger flex-grow-1 <?= $has_filters ? '' : 'd-none' ?>" id="btnResetFilter" title="Đặt lại">
+                                <i class="bi bi-arrow-counterclockwise"></i> Đặt lại
+                            </a>
+                            <span class="spinner-border spinner-border-sm text-primary d-none" id="filterSpinner" role="status" aria-hidden="true"></span>
+                        </div>
                     </div>
                 </form>
             </div>
         </div>
 
-        <!-- CARD THÊM / XEM CHI TIẾT / SỬA / XÁC NHẬN XÓA MỀM (MẶC ĐỊNH ẨN) -->
+        <!-- CARD THÊM / XEM CHI TIẾT / SỬA / XÁC NHẬN XÓA MỀM -->
         <div class="card border-primary mb-4 d-none" id="itemActionCard">
             <div class="card-header bg-info text-white d-flex align-items-center" id="cardHeader">
                 <h5 class="mb-0" id="cardTitle">Thông tin nhà xuất bản</h5>
@@ -162,11 +172,9 @@ $items_map     = [];
                         <button type="submit" class="btn btn-primary" id="btnSaveCard">
                             <i class="bi bi-save"></i> Lưu thay đổi
                         </button>
-
                         <button type="submit" class="btn btn-danger d-none" id="btnDeleteCard">
                             <i class="bi bi-trash"></i> Xác nhận xóa mềm
                         </button>
-
                         <button type="button" class="btn btn-secondary" data-action="close">
                             Hủy / Đóng
                         </button>
@@ -189,7 +197,7 @@ $items_map     = [];
                             <th class="text-center" width="140">Thao tác</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="publisherTableBody">
                         <?php if (empty($ds_nxb)): ?>
                             <tr><td colspan="6" class="text-center py-4 text-muted">Không có dữ liệu nhà xuất bản phù hợp.</td></tr>
                         <?php else: foreach ($ds_nxb as $item):
@@ -227,12 +235,10 @@ $items_map     = [];
                                                 data-action="view" data-id="<?= $nxb_id ?>">
                                             <i class="bi bi-eye"></i>
                                         </button>
-
                                         <button type="button" class="btn btn-sm btn-warning" title="Sửa"
                                                 data-action="edit" data-id="<?= $nxb_id ?>">
                                             <i class="bi bi-pencil-square"></i>
                                         </button>
-
                                         <button type="button" class="btn btn-sm btn-danger" title="Xóa mềm"
                                                 data-action="delete" data-id="<?= $nxb_id ?>">
                                             <i class="bi bi-trash"></i>
@@ -245,353 +251,145 @@ $items_map     = [];
                 </table>
             </div>
 
-            <!-- THANH PHÂN TRANG -->
-            <div class="card-footer d-flex justify-content-between align-items-center">
-                <div class="text-muted small">
+            <!-- PHÂN TRANG -->
+            <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="text-muted small" id="publisherPaginationInfo">
                     Hiển thị <b><?= count($ds_nxb) ?></b> / <b><?= $total_rows ?></b> nhà xuất bản (Trang <?= $page ?>/<?= $total_page ?>)
                 </div>
-                <?php if ($total_page >= 1):
-                    $query_params = [];
-                    if ($keyword !== '')      $query_params['keyword'] = $keyword;
-                    if (($limit ?? 10) != 10) $query_params['limit']   = $limit;
-                ?>
                 <nav>
-                    <ul class="pagination pagination-sm mb-0">
+                    <ul class="pagination pagination-sm mb-0" id="publisherPaginationNav">
+                        <?php
+                        $query_params = [];
+                        if ($keyword !== '')      $query_params['keyword'] = $keyword;
+                        if (($limit ?? 10) != 10) $query_params['limit']   = $limit;
+                        ?>
                         <li class="page-item <?= ($page <= 1) ? 'disabled' : '' ?>">
-                            <?php $query_params['page'] = $page - 1; ?>
-                            <a class="page-link" href="<?= base_url('publishers') . '?' . http_build_query($query_params) ?>">
+                            <?php $query_params['page'] = max(1, $page - 1); ?>
+                            <a class="page-link" href="<?= base_url('publishers') . '?' . http_build_query($query_params) ?>" data-page="<?= max(1, $page - 1) ?>">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
                         </li>
-
-                        <?php for ($i = 1; $i <= $total_page; $i++):
-                            $query_params['page'] = $i;
-                        ?>
+                        <?php for ($i = 1; $i <= $total_page; $i++): $query_params['page'] = $i; ?>
                             <li class="page-item <?= ($i == $page) ? 'active' : '' ?>">
-                                <a class="page-link" href="<?= base_url('publishers') . '?' . http_build_query($query_params) ?>">
-                                    <?= $i ?>
-                                </a>
+                                <a class="page-link" href="<?= base_url('publishers') . '?' . http_build_query($query_params) ?>" data-page="<?= $i ?>"><?= $i ?></a>
                             </li>
                         <?php endfor; ?>
-
                         <li class="page-item <?= ($page >= $total_page) ? 'disabled' : '' ?>">
-                            <?php $query_params['page'] = $page + 1; ?>
-                            <a class="page-link" href="<?= base_url('publishers') . '?' . http_build_query($query_params) ?>">
+                            <?php $query_params['page'] = min($total_page, $page + 1); ?>
+                            <a class="page-link" href="<?= base_url('publishers') . '?' . http_build_query($query_params) ?>" data-page="<?= min($total_page, $page + 1) ?>">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
                         </li>
                     </ul>
                 </nav>
-                <?php endif; ?>
             </div>
         </div>
     </div>
 </div>
 
+<!-- MODAL XÁC NHẬN XÓA MỀM -->
+<div class="modal fade" id="confirmSoftDeleteModal" tabindex="-1" aria-labelledby="confirmSoftDeleteLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-danger">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="confirmSoftDeleteLabel">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> Xác nhận thu hồi nhà xuất bản
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Bạn có chắc chắn muốn chuyển nhà xuất bản sau sang mục <strong>Đã thu hồi</strong> không?</p>
+                <div class="border rounded bg-body-tertiary p-2 small">
+                    <div><span class="text-muted">Mã NXB:</span> <strong id="modal_del_ma_nxb">-</strong></div>
+                    <div><span class="text-muted">Tên NXB:</span> <strong id="modal_del_ten_nxb">-</strong></div>
+                    <div><span class="text-muted">Email:</span> <strong id="modal_del_email">-</strong></div>
+                    <div><span class="text-muted">Số điện thoại:</span> <strong id="modal_del_so_dien_thoai">-</strong></div>
+                    <div><span class="text-muted">Địa chỉ:</span> <strong id="modal_del_dia_chi">-</strong></div>
+                    <div class="mt-1">
+                        <span class="text-muted">Số đầu sách hiện có:</span>
+                        <span class="badge bg-secondary" id="modal_del_so_dau_sach">0 đầu sách</span>
+                    </div>
+                </div>
+                <div class="form-text text-warning-emphasis mt-2 d-none" id="modal_del_book_note"></div>
+                <div class="form-text mt-2">
+                    Nhà xuất bản có thể khôi phục lại bất cứ lúc nào từ mục Đã thu hồi.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-danger" id="btnConfirmFinalDelete">
+                    <i class="bi bi-trash me-1"></i> Đồng ý thu hồi
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL XÁC NHẬN LƯU THAY ĐỔI -->
+<div class="modal fade" id="confirmSaveEditModal" tabindex="-1" aria-labelledby="confirmSaveEditLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-primary">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="confirmSaveEditLabel">
+                    <i class="bi bi-save me-1"></i> Xác nhận lưu thay đổi
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Bạn có chắc chắn muốn cập nhật thông tin cho nhà xuất bản sau?</p>
+                <div class="border rounded bg-body-tertiary p-2 small mb-2">
+                    <div><span class="text-muted">Mã NXB:</span> <strong id="modal_save_ma_nxb">-</strong></div>
+                    <div><span class="text-muted">Tên NXB:</span> <strong id="modal_save_ten_nxb">-</strong></div>
+                    <div class="mt-1">
+                        <span class="text-muted">Số đầu sách hiện có:</span>
+                        <span class="badge bg-secondary" id="modal_save_so_dau_sach">0 đầu sách</span>
+                    </div>
+                </div>
+                <div class="small fw-semibold mb-1">Thay đổi ghi nhận:</div>
+                <ul class="small mb-0 ps-3" id="modal_save_changes_list"></ul>
+                <div class="small text-muted fst-italic d-none" id="modal_save_no_change">
+                    Chưa phát hiện thay đổi nào so với dữ liệu hiện tại.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-primary" id="btnConfirmFinalSave">
+                    <i class="bi bi-check-lg me-1"></i> Đồng ý lưu
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TOAST THÔNG BÁO -->
+<?php if ($toast_msg): ?>
+<div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080;">
+    <div id="flashToast" class="toast align-items-center <?= $toast_class ?> border-0" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body"><?= esc($toast_msg) ?></div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Đóng"></button>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <?php
 $jsFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;
+$publishersConfig = [
+    'nextCode'   => (string) $next_code,
+    'filterUrl'  => base_url('publishers/filter'),
+    'pageUrl'    => base_url('publishers'),
+    'loginUrl'   => base_url('login'),
+    'items'      => (object) $items_map,
+    'formMode'   => $form_mode,
+    'formId'     => $form_id,
+    'formErrors' => (object) $form_errors,
+    'formOld'    => $form_old,
+    'reopenItem' => $reopen_item,
+];
 ?>
 <script>
-(() => {
-    const byId               = (id) => document.getElementById(id);
-    const NEXT_CODE_STR      = <?= json_encode((string) $next_code, $jsFlags) ?>;
-    const ITEMS_MAP          = <?= json_encode((object) $items_map, $jsFlags) ?: '{}' ?>;
-    const SERVER_FORM_MODE   = <?= json_encode($form_mode, $jsFlags) ?>;
-    const SERVER_FORM_ID     = <?= (int) $form_id ?>;
-    const SERVER_FORM_ERRORS = <?= json_encode((object) $form_errors, $jsFlags) ?: '{}' ?>;
-    const SERVER_FORM_OLD    = <?= json_encode($form_old, $jsFlags) ?: 'null' ?>;
-    const SERVER_REOPEN_ITEM = <?= json_encode($reopen_item, $jsFlags) ?: 'null' ?>;
-
-    const FIELD_MAP = {
-        ten_nxb:       { input: 'card_ten_nxb',       err: 'err_ten_nxb' },
-        email:         { input: 'card_email',         err: 'err_email' },
-        so_dien_thoai: { input: 'card_so_dien_thoai', err: 'err_so_dien_thoai' },
-        dia_chi:       { input: 'card_dia_chi',       err: 'err_dia_chi' },
-    };
-
-    let currentMode = '';
-
-    function clearFieldError(fieldKey) {
-        const cfg = FIELD_MAP[fieldKey];
-        if (!cfg) return;
-        const el  = byId(cfg.input);
-        const err = byId(cfg.err);
-        if (el)  el.classList.remove('is-invalid');
-        if (err) { err.textContent = ''; err.classList.add('d-none'); err.classList.remove('d-block'); }
-    }
-
-    function clearAllErrors() {
-        Object.keys(FIELD_MAP).forEach(clearFieldError);
-    }
-
-    function setFieldError(fieldKey, message) {
-        const cfg = FIELD_MAP[fieldKey];
-        if (!cfg || !message) return;
-        const el  = byId(cfg.input);
-        const err = byId(cfg.err);
-        if (el)  el.classList.add('is-invalid');
-        if (err) { err.textContent = message; err.classList.remove('d-none'); err.classList.add('d-block'); }
-    }
-
-    function applyFieldErrors(errors) {
-        if (!errors || typeof errors !== 'object') return;
-        clearAllErrors();
-        Object.keys(errors).forEach(key => setFieldError(key, errors[key]));
-
-        const order = ['ten_nxb', 'email', 'so_dien_thoai', 'dia_chi'];
-        for (const k of order) {
-            if (errors[k] && FIELD_MAP[k]) {
-                const target = byId(FIELD_MAP[k].input);
-                if (target) {
-                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    if (typeof target.focus === 'function') target.focus({ preventScroll: true });
-                }
-                break;
-            }
-        }
-    }
-
-    function validateTenNxbField() {
-        const val = byId('card_ten_nxb')?.value.trim() || '';
-        return val !== '' ? '' : 'Tên nhà xuất bản không được để trống.';
-    }
-
-    function validateEmailField() {
-        const val = byId('card_email')?.value.trim() || '';
-        if (val !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
-            return 'Định dạng email không hợp lệ.';
-        }
-        return '';
-    }
-
-    function validatePhoneField() {
-        const val = byId('card_so_dien_thoai')?.value.trim() || '';
-        if (val !== '' && !/^[0-9]{9,15}$/.test(val)) {
-            return 'Số điện thoại chỉ gồm chữ số (từ 9 đến 15 số).';
-        }
-        return '';
-    }
-
-    function setTableDimmed(isDimmed) {
-        const tableCard = byId('itemTableCard');
-        if (!tableCard) return;
-
-        if (isDimmed) {
-            tableCard.style.setProperty('opacity', '0.25', 'important');
-            tableCard.style.setProperty('filter', 'blur(2px)', 'important');
-            tableCard.style.setProperty('pointer-events', 'none', 'important');
-        } else {
-            tableCard.style.removeProperty('opacity');
-            tableCard.style.removeProperty('filter');
-            tableCard.style.removeProperty('pointer-events');
-        }
-    }
-
-    function openItemCard(mode, item = null, oldData = null) {
-        const card         = byId('itemActionCard');
-        const header       = byId('cardHeader');
-        const title        = byId('cardTitle');
-        const btnSave      = byId('btnSaveCard');
-        const btnDelete    = byId('btnDeleteCard');
-        const warnBox      = byId('deleteWarningBox');
-        const impactEl     = byId('deleteBookImpact');
-        const actionType   = byId('card_action_type');
-        const colTenNxb    = byId('col_ten_nxb');
-        const colSoDauSach = byId('col_so_dau_sach');
-        const fields       = document.querySelectorAll('#itemActionCard .editable-field');
-
-        if (!card || !header || !title || !actionType || !colTenNxb || !colSoDauSach) return;
-
-        clearAllErrors();
-        currentMode = mode;
-
-        if (warnBox)   warnBox.classList.add('d-none');
-        if (btnSave)   btnSave.classList.add('d-none');
-        if (btnDelete) btnDelete.classList.add('d-none');
-        if (impactEl)  impactEl.textContent = '';
-
-        const hasOldKey = (k) => oldData && Object.prototype.hasOwnProperty.call(oldData, k);
-
-        if (mode === 'add') {
-            colSoDauSach.classList.add('d-none');
-            colTenNxb.className = 'col-md-9';
-
-            actionType.value                  = 'add';
-            byId('card_id').value             = '';
-            byId('card_id_display').value     = NEXT_CODE_STR;
-            byId('card_ten_nxb').value        = hasOldKey('ten_nxb') ? String(oldData.ten_nxb ?? '') : '';
-            byId('card_so_dau_sach').value    = '0 đầu sách';
-            byId('card_email').value          = hasOldKey('email') ? String(oldData.email ?? '') : '';
-            byId('card_so_dien_thoai').value  = hasOldKey('so_dien_thoai') ? String(oldData.so_dien_thoai ?? '') : '';
-            byId('card_dia_chi').value        = hasOldKey('dia_chi') ? String(oldData.dia_chi ?? '') : '';
-
-            title.innerHTML  = '<i class="bi bi-plus-circle me-1"></i> Thêm nhà xuất bản mới';
-            card.className   = 'card border-success mb-4 shadow';
-            header.className = 'card-header bg-success text-white d-flex align-items-center';
-            fields.forEach(el => el.disabled = false);
-
-            if (btnSave) {
-                btnSave.innerHTML = '<i class="bi bi-plus-lg me-1"></i> Thêm NXB';
-                btnSave.className = 'btn btn-success';
-            }
-        } else if (item) {
-            const bookCount = parseInt(item.so_dau_sach ?? 0, 10);
-
-            colSoDauSach.classList.remove('d-none');
-            colTenNxb.className = 'col-md-6';
-
-            byId('card_id').value            = item.id;
-            byId('card_id_display').value    = item.ma_nxb || ('NXB' + String(item.id).padStart(3, '0'));
-            byId('card_ten_nxb').value       = hasOldKey('ten_nxb') ? String(oldData.ten_nxb ?? '') : (item.ten_nxb || '');
-            byId('card_so_dau_sach').value   = bookCount + ' đầu sách';
-            byId('card_email').value         = hasOldKey('email') ? String(oldData.email ?? '') : (item.email || '');
-            byId('card_so_dien_thoai').value = hasOldKey('so_dien_thoai') ? String(oldData.so_dien_thoai ?? '') : (item.so_dien_thoai || '');
-            byId('card_dia_chi').value       = hasOldKey('dia_chi') ? String(oldData.dia_chi ?? '') : (item.dia_chi || '');
-
-            if (mode === 'view') {
-                actionType.value = 'view';
-                title.innerHTML  = '<i class="bi bi-eye me-1"></i> Chi tiết nhà xuất bản';
-                card.className   = 'card border-info mb-4 shadow';
-                header.className = 'card-header bg-info text-white d-flex align-items-center';
-                fields.forEach(el => el.disabled = true);
-            } else if (mode === 'edit') {
-                actionType.value = 'edit';
-                title.innerHTML  = '<i class="bi bi-pencil-square me-1"></i> Chỉnh sửa nhà xuất bản';
-                card.className   = 'card border-warning mb-4 shadow';
-                header.className = 'card-header bg-warning text-dark d-flex align-items-center';
-                fields.forEach(el => el.disabled = false);
-
-                if (btnSave) {
-                    btnSave.innerHTML = '<i class="bi bi-save me-1"></i> Lưu thay đổi';
-                    btnSave.className = 'btn btn-primary';
-                }
-            } else if (mode === 'delete') {
-                actionType.value = 'delete';
-                title.innerHTML  = '<i class="bi bi-trash me-1"></i> Xác nhận xóa mềm nhà xuất bản';
-                card.className   = 'card border-danger mb-4 shadow';
-                header.className = 'card-header bg-danger text-white d-flex align-items-center';
-                fields.forEach(el => el.disabled = true);
-
-                if (bookCount > 0 && impactEl) {
-                    impactEl.textContent = 'Hiện có ' + bookCount + ' đầu sách thuộc NXB này. Liên kết vẫn được giữ để khôi phục, và trên bảng sách sẽ hiển thị nhãn (Đã xóa).';
-                }
-
-                if (warnBox)   warnBox.classList.remove('d-none');
-                if (btnDelete) btnDelete.classList.remove('d-none');
-            }
-        }
-
-        card.classList.remove('d-none');
-        setTableDimmed(true);
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-
-    function closeItemCard() {
-        clearAllErrors();
-        currentMode = '';
-        const card = byId('itemActionCard');
-        if (card) card.classList.add('d-none');
-        setTableDimmed(false);
-    }
-
-    document.addEventListener('click', (e) => {
-        if (!(e.target instanceof Element)) return;
-        const trigger = e.target.closest('[data-action]');
-        if (!trigger) return;
-
-        const action = trigger.dataset.action;
-        if (action === 'add') {
-            openItemCard('add');
-        } else if (action === 'close') {
-            closeItemCard();
-        } else if (action === 'view' || action === 'edit' || action === 'delete') {
-            const id   = trigger.dataset.id || '';
-            const item = ITEMS_MAP[id];
-            if (!item) {
-                console.error('Không tìm thấy dữ liệu NXB id =', id, ITEMS_MAP);
-                return;
-            }
-            openItemCard(action, item);
-        }
-    });
-
-    document.addEventListener('DOMContentLoaded', () => {
-        const form       = byId('publisherActionForm');
-        const inputName  = byId('card_ten_nxb');
-        const inputEmail = byId('card_email');
-        const inputPhone = byId('card_so_dien_thoai');
-        const inputAddr  = byId('card_dia_chi');
-
-        if (inputName) {
-            inputName.addEventListener('input', () => clearFieldError('ten_nxb'));
-        }
-
-        if (inputEmail) {
-            inputEmail.addEventListener('input', () => clearFieldError('email'));
-            inputEmail.addEventListener('change', () => {
-                if (currentMode !== 'add' && currentMode !== 'edit') return;
-                const msg = validateEmailField();
-                if (msg) setFieldError('email', msg);
-                else clearFieldError('email');
-            });
-        }
-
-        if (inputPhone) {
-            inputPhone.addEventListener('input', () => clearFieldError('so_dien_thoai'));
-            inputPhone.addEventListener('change', () => {
-                if (currentMode !== 'add' && currentMode !== 'edit') return;
-                const msg = validatePhoneField();
-                if (msg) setFieldError('so_dien_thoai', msg);
-                else clearFieldError('so_dien_thoai');
-            });
-        }
-
-        if (inputAddr) {
-            inputAddr.addEventListener('input', () => clearFieldError('dia_chi'));
-        }
-
-        if (form) {
-            form.addEventListener('submit', (e) => {
-                const action = byId('card_action_type')?.value || '';
-                if (action === 'delete') return;
-                if (action === 'view') {
-                    e.preventDefault();
-                    return;
-                }
-
-                const errors   = {};
-                const errName  = validateTenNxbField();
-                const errEmail = validateEmailField();
-                const errPhone = validatePhoneField();
-
-                if (errName)  errors.ten_nxb       = errName;
-                if (errEmail) errors.email         = errEmail;
-                if (errPhone) errors.so_dien_thoai = errPhone;
-
-                if (Object.keys(errors).length > 0) {
-                    e.preventDefault();
-                    applyFieldErrors(errors);
-                }
-            });
-        }
-
-        if (SERVER_FORM_MODE === 'add') {
-            openItemCard('add', null, SERVER_FORM_OLD);
-            applyFieldErrors(SERVER_FORM_ERRORS);
-        } else if (SERVER_FORM_MODE === 'edit' && SERVER_FORM_ID > 0) {
-            const fallbackItem = SERVER_REOPEN_ITEM || {
-                id: SERVER_FORM_ID,
-                ma_nxb: 'NXB' + String(SERVER_FORM_ID).padStart(3, '0'),
-                ten_nxb: SERVER_FORM_OLD?.ten_nxb ?? '',
-                email: SERVER_FORM_OLD?.email ?? '',
-                so_dien_thoai: SERVER_FORM_OLD?.so_dien_thoai ?? '',
-                dia_chi: SERVER_FORM_OLD?.dia_chi ?? '',
-                so_dau_sach: 0,
-            };
-            openItemCard('edit', fallbackItem, SERVER_FORM_OLD);
-            applyFieldErrors(SERVER_FORM_ERRORS);
-        }
-    });
-})();
+    window.PUBLISHERS_CONFIG = <?= json_encode($publishersConfig, $jsFlags) ?>;
 </script>
+<script src="<?= base_url('assets/js/publishers.js') ?>"></script>
 <?= $this->endSection() ?>

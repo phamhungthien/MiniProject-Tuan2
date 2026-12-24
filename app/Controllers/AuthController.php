@@ -142,6 +142,7 @@ class AuthController extends BaseController
 
         $model   = new AuthModel();
         $account = $model->findAccountWithPasswordById($accountId);
+        session()->regenerate(true);
 
         if (!$account || !password_verify($currentPassword, (string) $account['password'])) {
             return redirect()->to('/profile')

@@ -16,8 +16,14 @@ $form_id       = (int) (session()->getFlashdata('form_id') ?? 0);
 $raw_old       = session()->getFlashdata('form_old');
 $form_old      = (is_array($raw_old) && !empty($raw_old)) ? $raw_old : null;
 $trashed_count = (int) ($trashed_count ?? 0);
+$has_filters   = ($keyword !== '' || ($limit ?? 10) != 10);
 $reopen_item   = null;
 $items_map     = [];
+
+$toast_success = session()->getFlashdata('success');
+$toast_error   = session()->getFlashdata('error');
+$toast_msg     = $toast_error ?: $toast_success;
+$toast_class   = $toast_error ? 'text-bg-danger' : 'text-bg-success';
 ?>
 <?= $this->extend('Layouts/admin') ?>
 
@@ -42,16 +48,16 @@ $items_map     = [];
 <div class="app-content">
     <div class="container-fluid">
         <!-- THÔNG BÁO LỖI / THÀNH CÔNG -->
-        <?php if (session()->getFlashdata('error')): ?>
+        <?php if ($toast_error): ?>
             <div class="alert alert-danger alert-dismissible fade show">
-                <?= esc(session()->getFlashdata('error')) ?>
+                <?= esc($toast_error) ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         <?php endif; ?>
 
-        <?php if (session()->getFlashdata('success')): ?>
+        <?php if ($toast_success): ?>
             <div class="alert alert-success fade show d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div><?= esc(session()->getFlashdata('success')) ?></div>
+                <div><?= esc($toast_success) ?></div>
                 <div class="d-flex align-items-center gap-2">
                     <?php if (session()->getFlashdata('show_trash_link')): ?>
                         <a href="<?= base_url('categories/trash') ?>" class="btn btn-sm btn-outline-danger">
@@ -63,15 +69,21 @@ $items_map     = [];
             </div>
         <?php endif; ?>
 
-        <!-- TÌM KIẾM -->
+        <div class="alert alert-danger alert-dismissible fade show d-none" id="ajaxErrorAlert">
+            <span id="ajaxErrorText"></span>
+            <button type="button" class="btn-close" id="btnCloseAjaxError" aria-label="Đóng"></button>
+        </div>
+
+        <!-- TÌM KIẾM (AJAX) -->
         <div class="card mb-4">
             <div class="card-body">
-                <form method="GET" action="<?= base_url('categories') ?>">
+                <form method="GET" action="<?= base_url('categories') ?>" id="categoryFilterForm">
                     <div class="row g-2 align-items-center">
                         <div class="col-md-6">
                             <div class="input-group">
-                                <input type="text" name="keyword" class="form-control"
-                                       placeholder="Nhập mã TL hoặc tên thể loại sách..." value="<?= esc($keyword) ?>">
+                                <input type="text" name="keyword" id="filter_keyword" class="form-control"
+                                       placeholder="Nhập mã TL hoặc tên thể loại sách..." value="<?= esc($keyword) ?>"
+                                       autocomplete="off">
                                 <button class="btn btn-primary" type="submit">
                                     <i class="bi bi-search"></i> Tìm
                                 </button>
@@ -79,27 +91,25 @@ $items_map     = [];
                         </div>
 
                         <div class="col-md-2">
-                            <select name="limit" class="form-select" onchange="this.form.submit()" title="Số bản ghi mỗi trang">
+                            <select name="limit" id="filter_limit" class="form-select filter-auto" title="Số bản ghi mỗi trang">
                                 <option value="10" <?= ($limit ?? 10) == 10 ? 'selected' : '' ?>>10 dòng / trang</option>
                                 <option value="25" <?= ($limit ?? 10) == 25 ? 'selected' : '' ?>>25 dòng / trang</option>
                                 <option value="50" <?= ($limit ?? 10) == 50 ? 'selected' : '' ?>>50 dòng / trang</option>
                             </select>
                         </div>
 
-                        <?php if ($keyword !== '' || ($limit ?? 10) != 10): ?>
-                            <div class="col-md-4">
-                                <a href="<?= base_url('categories') ?>"
-                                   class="btn btn-outline-danger" title="Đặt lại">
-                                    <i class="bi bi-arrow-counterclockwise"></i> Đặt lại
-                                </a>
-                            </div>
-                        <?php endif; ?>
+                        <div class="col-md-2 d-flex align-items-center gap-2">
+                            <a href="<?= base_url('categories') ?>" class="btn btn-outline-danger flex-grow-1 <?= $has_filters ? '' : 'd-none' ?>" id="btnResetFilter" title="Đặt lại">
+                                <i class="bi bi-arrow-counterclockwise"></i> Đặt lại
+                            </a>
+                            <span class="spinner-border spinner-border-sm text-primary d-none" id="filterSpinner" role="status" aria-hidden="true"></span>
+                        </div>
                     </div>
                 </form>
             </div>
         </div>
 
-        <!-- CARD THÊM / XEM CHI TIẾT / SỬA / XÁC NHẬN XÓA MỀM (MẶC ĐỊNH ẨN) -->
+        <!-- CARD THÊM / XEM CHI TIẾT / SỬA / XÁC NHẬN XÓA MỀM -->
         <div class="card border-primary mb-4 d-none" id="itemActionCard">
             <div class="card-header bg-info text-white d-flex align-items-center" id="cardHeader">
                 <h5 class="mb-0" id="cardTitle">Thông tin thể loại</h5>
@@ -143,11 +153,9 @@ $items_map     = [];
                         <button type="submit" class="btn btn-primary" id="btnSaveCard">
                             <i class="bi bi-save"></i> Lưu thay đổi
                         </button>
-
                         <button type="submit" class="btn btn-danger d-none" id="btnDeleteCard">
                             <i class="bi bi-trash"></i> Xác nhận xóa mềm
                         </button>
-
                         <button type="button" class="btn btn-secondary" data-action="close">
                             Hủy / Đóng
                         </button>
@@ -168,7 +176,7 @@ $items_map     = [];
                             <th class="text-center" width="140">Thao tác</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="categoryTableBody">
                         <?php if (empty($ds_the_loai)): ?>
                             <tr><td colspan="4" class="text-center py-4 text-muted">Không có dữ liệu thể loại phù hợp.</td></tr>
                         <?php else: foreach ($ds_the_loai as $tl):
@@ -196,12 +204,10 @@ $items_map     = [];
                                                 data-action="view" data-id="<?= $tl_id ?>">
                                             <i class="bi bi-eye"></i>
                                         </button>
-
                                         <button type="button" class="btn btn-sm btn-warning" title="Sửa"
                                                 data-action="edit" data-id="<?= $tl_id ?>">
                                             <i class="bi bi-pencil-square"></i>
                                         </button>
-
                                         <button type="button" class="btn btn-sm btn-danger" title="Xóa mềm"
                                                 data-action="delete" data-id="<?= $tl_id ?>">
                                             <i class="bi bi-trash"></i>
@@ -214,279 +220,142 @@ $items_map     = [];
                 </table>
             </div>
 
-            <!-- THANH PHÂN TRANG -->
-            <div class="card-footer d-flex justify-content-between align-items-center">
-                <div class="text-muted small">
+            <!-- PHÂN TRANG -->
+            <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="text-muted small" id="categoryPaginationInfo">
                     Hiển thị <b><?= count($ds_the_loai) ?></b> / <b><?= $total_rows ?></b> thể loại (Trang <?= $page ?>/<?= $total_page ?>)
                 </div>
-                <?php if ($total_page >= 1):
-                    $query_params = [];
-                    if ($keyword !== '')      $query_params['keyword'] = $keyword;
-                    if (($limit ?? 10) != 10) $query_params['limit']   = $limit;
-                ?>
                 <nav>
-                    <ul class="pagination pagination-sm mb-0">
+                    <ul class="pagination pagination-sm mb-0" id="categoryPaginationNav">
+                        <?php
+                        $query_params = [];
+                        if ($keyword !== '')      $query_params['keyword'] = $keyword;
+                        if (($limit ?? 10) != 10) $query_params['limit']   = $limit;
+                        ?>
                         <li class="page-item <?= ($page <= 1) ? 'disabled' : '' ?>">
-                            <?php $query_params['page'] = $page - 1; ?>
-                            <a class="page-link" href="<?= base_url('categories') . '?' . http_build_query($query_params) ?>">
+                            <?php $query_params['page'] = max(1, $page - 1); ?>
+                            <a class="page-link" href="<?= base_url('categories') . '?' . http_build_query($query_params) ?>" data-page="<?= max(1, $page - 1) ?>">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
                         </li>
                         <?php for ($i = 1; $i <= $total_page; $i++): $query_params['page'] = $i; ?>
                             <li class="page-item <?= ($i == $page) ? 'active' : '' ?>">
-                                <a class="page-link" href="<?= base_url('categories') . '?' . http_build_query($query_params) ?>"><?= $i ?></a>
+                                <a class="page-link" href="<?= base_url('categories') . '?' . http_build_query($query_params) ?>" data-page="<?= $i ?>"><?= $i ?></a>
                             </li>
                         <?php endfor; ?>
                         <li class="page-item <?= ($page >= $total_page) ? 'disabled' : '' ?>">
-                            <?php $query_params['page'] = $page + 1; ?>
-                            <a class="page-link" href="<?= base_url('categories') . '?' . http_build_query($query_params) ?>">
+                            <?php $query_params['page'] = min($total_page, $page + 1); ?>
+                            <a class="page-link" href="<?= base_url('categories') . '?' . http_build_query($query_params) ?>" data-page="<?= min($total_page, $page + 1) ?>">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
                         </li>
                     </ul>
                 </nav>
-                <?php endif; ?>
             </div>
         </div>
     </div>
 </div>
 
+<!-- MODAL XÁC NHẬN XÓA MỀM -->
+<div class="modal fade" id="confirmSoftDeleteModal" tabindex="-1" aria-labelledby="confirmSoftDeleteLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-danger">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="confirmSoftDeleteLabel">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> Xác nhận thu hồi thể loại sách
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Bạn có chắc chắn muốn chuyển thể loại sau sang mục <strong>Đã thu hồi</strong> không?</p>
+                <div class="border rounded bg-body-tertiary p-2 small">
+                    <div><span class="text-muted">Mã TL:</span> <strong id="modal_del_ma_tl">-</strong></div>
+                    <div><span class="text-muted">Tên thể loại:</span> <strong id="modal_del_ten_the_loai">-</strong></div>
+                    <div class="mt-1">
+                        <span class="text-muted">Số đầu sách hiện có:</span>
+                        <span class="badge bg-secondary" id="modal_del_so_dau_sach">0 đầu sách</span>
+                    </div>
+                </div>
+                <div class="form-text text-warning-emphasis mt-2 d-none" id="modal_del_book_note"></div>
+                <div class="form-text mt-2">
+                    Thể loại có thể khôi phục lại bất cứ lúc nào từ mục Đã thu hồi.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-danger" id="btnConfirmFinalDelete">
+                    <i class="bi bi-trash me-1"></i> Đồng ý thu hồi
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL XÁC NHẬN LƯU THAY ĐỔI -->
+<div class="modal fade" id="confirmSaveEditModal" tabindex="-1" aria-labelledby="confirmSaveEditLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-primary">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="confirmSaveEditLabel">
+                    <i class="bi bi-save me-1"></i> Xác nhận lưu thay đổi
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Bạn có chắc chắn muốn cập nhật thông tin cho thể loại sau?</p>
+                <div class="border rounded bg-body-tertiary p-2 small mb-2">
+                    <div><span class="text-muted">Mã TL:</span> <strong id="modal_save_ma_tl">-</strong></div>
+                    <div><span class="text-muted">Tên thể loại:</span> <strong id="modal_save_ten_the_loai">-</strong></div>
+                    <div class="mt-1">
+                        <span class="text-muted">Số đầu sách hiện có:</span>
+                        <span class="badge bg-secondary" id="modal_save_so_dau_sach">0 đầu sách</span>
+                    </div>
+                </div>
+                <div class="small fw-semibold mb-1">Thay đổi ghi nhận:</div>
+                <ul class="small mb-0 ps-3" id="modal_save_changes_list"></ul>
+                <div class="small text-muted fst-italic d-none" id="modal_save_no_change">
+                    Chưa phát hiện thay đổi nào so với dữ liệu hiện tại.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-primary" id="btnConfirmFinalSave">
+                    <i class="bi bi-check-lg me-1"></i> Đồng ý lưu
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TOAST THÔNG BÁO -->
+<?php if ($toast_msg): ?>
+<div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080;">
+    <div id="flashToast" class="toast align-items-center <?= $toast_class ?> border-0" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body"><?= esc($toast_msg) ?></div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Đóng"></button>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <?php
 $jsFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;
+$categoriesConfig = [
+    'nextCode'   => (string) $next_code,
+    'filterUrl'  => base_url('categories/filter'),
+    'pageUrl'    => base_url('categories'),
+    'loginUrl'   => base_url('login'),
+    'items'      => (object) $items_map,
+    'formMode'   => $form_mode,
+    'formId'     => $form_id,
+    'formErrors' => (object) $form_errors,
+    'formOld'    => $form_old,
+    'reopenItem' => $reopen_item,
+];
 ?>
 <script>
-(() => {
-    const byId               = (id) => document.getElementById(id);
-    const NEXT_CODE_STR      = <?= json_encode((string) $next_code, $jsFlags) ?>;
-    const ITEMS_MAP          = <?= json_encode((object) $items_map, $jsFlags) ?: '{}' ?>;
-    const SERVER_FORM_MODE   = <?= json_encode($form_mode, $jsFlags) ?>;
-    const SERVER_FORM_ID     = <?= (int) $form_id ?>;
-    const SERVER_FORM_ERRORS = <?= json_encode((object) $form_errors, $jsFlags) ?: '{}' ?>;
-    const SERVER_FORM_OLD    = <?= json_encode($form_old, $jsFlags) ?: 'null' ?>;
-    const SERVER_REOPEN_ITEM = <?= json_encode($reopen_item, $jsFlags) ?: 'null' ?>;
-
-    const FIELD_MAP = {
-        ten_the_loai: { input: 'card_ten_the_loai', err: 'err_ten_the_loai' },
-    };
-
-    let currentMode = '';
-
-    function clearFieldError(fieldKey) {
-        const cfg = FIELD_MAP[fieldKey];
-        if (!cfg) return;
-        const el  = byId(cfg.input);
-        const err = byId(cfg.err);
-        if (el)  el.classList.remove('is-invalid');
-        if (err) { err.textContent = ''; err.classList.add('d-none'); err.classList.remove('d-block'); }
-    }
-
-    function clearAllErrors() {
-        Object.keys(FIELD_MAP).forEach(clearFieldError);
-    }
-
-    function setFieldError(fieldKey, message) {
-        const cfg = FIELD_MAP[fieldKey];
-        if (!cfg || !message) return;
-        const el  = byId(cfg.input);
-        const err = byId(cfg.err);
-        if (el)  el.classList.add('is-invalid');
-        if (err) { err.textContent = message; err.classList.remove('d-none'); err.classList.add('d-block'); }
-    }
-
-    function applyFieldErrors(errors) {
-        if (!errors || typeof errors !== 'object') return;
-        clearAllErrors();
-        Object.keys(errors).forEach(key => setFieldError(key, errors[key]));
-
-        if (errors.ten_the_loai) {
-            const target = byId('card_ten_the_loai');
-            if (target) {
-                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                if (typeof target.focus === 'function') target.focus({ preventScroll: true });
-            }
-        }
-    }
-
-    function validateTenTheLoaiField() {
-        const val = byId('card_ten_the_loai')?.value.trim() || '';
-        return val !== '' ? '' : 'Tên thể loại sách không được để trống.';
-    }
-
-    function setTableDimmed(isDimmed) {
-        const tableCard = byId('itemTableCard');
-        if (!tableCard) return;
-
-        if (isDimmed) {
-            tableCard.style.setProperty('opacity', '0.25', 'important');
-            tableCard.style.setProperty('filter', 'blur(2px)', 'important');
-            tableCard.style.setProperty('pointer-events', 'none', 'important');
-        } else {
-            tableCard.style.removeProperty('opacity');
-            tableCard.style.removeProperty('filter');
-            tableCard.style.removeProperty('pointer-events');
-        }
-    }
-
-    function openItemCard(mode, item = null, oldData = null) {
-        const card          = byId('itemActionCard');
-        const header        = byId('cardHeader');
-        const title         = byId('cardTitle');
-        const btnSave       = byId('btnSaveCard');
-        const btnDelete     = byId('btnDeleteCard');
-        const warnBox       = byId('deleteWarningBox');
-        const impactEl      = byId('deleteBookImpact');
-        const actionType    = byId('card_action_type');
-        const colTenTheLoai = byId('col_ten_the_loai');
-        const colSoDauSach  = byId('col_so_dau_sach');
-        const fields        = document.querySelectorAll('#itemActionCard .editable-field');
-
-        if (!card || !header || !title || !actionType || !colTenTheLoai || !colSoDauSach) return;
-
-        clearAllErrors();
-        currentMode = mode;
-
-        if (warnBox)   warnBox.classList.add('d-none');
-        if (btnSave)   btnSave.classList.add('d-none');
-        if (btnDelete) btnDelete.classList.add('d-none');
-        if (impactEl)  impactEl.textContent = '';
-
-        const hasOldKey = (k) => oldData && Object.prototype.hasOwnProperty.call(oldData, k);
-
-        if (mode === 'add') {
-            colSoDauSach.classList.add('d-none');
-            colTenTheLoai.className = 'col-md-9';
-
-            actionType.value                = 'add';
-            byId('card_id').value           = '';
-            byId('card_id_display').value   = NEXT_CODE_STR;
-            byId('card_ten_the_loai').value = hasOldKey('ten_the_loai') ? String(oldData.ten_the_loai ?? '') : '';
-
-            title.innerHTML  = '<i class="bi bi-plus-circle me-1"></i> Thêm thể loại sách mới';
-            card.className   = 'card border-success mb-4 shadow';
-            header.className = 'card-header bg-success text-white d-flex align-items-center';
-            fields.forEach(el => el.disabled = false);
-
-            if (btnSave) {
-                btnSave.innerHTML = '<i class="bi bi-plus-lg me-1"></i> Thêm thể loại';
-                btnSave.className = 'btn btn-success';
-            }
-        } else if (item) {
-            const bookCount = parseInt(item.so_dau_sach ?? 0, 10);
-
-            colSoDauSach.classList.remove('d-none');
-            colTenTheLoai.className = 'col-md-6';
-
-            byId('card_id').value           = item.id;
-            byId('card_id_display').value   = item.ma_tl || ('TL' + String(item.id).padStart(3, '0'));
-            byId('card_ten_the_loai').value = hasOldKey('ten_the_loai') ? String(oldData.ten_the_loai ?? '') : (item.ten_the_loai || '');
-            byId('card_so_dau_sach').value  = bookCount + ' đầu sách';
-
-            if (mode === 'view') {
-                actionType.value = 'view';
-                title.innerHTML  = '<i class="bi bi-eye me-1"></i> Chi tiết thể loại sách';
-                card.className   = 'card border-info mb-4 shadow';
-                header.className = 'card-header bg-info text-white d-flex align-items-center';
-                fields.forEach(el => el.disabled = true);
-            } else if (mode === 'edit') {
-                actionType.value = 'edit';
-                title.innerHTML  = '<i class="bi bi-pencil-square me-1"></i> Chỉnh sửa thể loại sách';
-                card.className   = 'card border-warning mb-4 shadow';
-                header.className = 'card-header bg-warning text-dark d-flex align-items-center';
-                fields.forEach(el => el.disabled = false);
-
-                if (btnSave) {
-                    btnSave.innerHTML = '<i class="bi bi-save me-1"></i> Lưu thay đổi';
-                    btnSave.className = 'btn btn-primary';
-                }
-            } else if (mode === 'delete') {
-                actionType.value = 'delete';
-                title.innerHTML  = '<i class="bi bi-trash me-1"></i> Xác nhận xóa mềm thể loại sách';
-                card.className   = 'card border-danger mb-4 shadow';
-                header.className = 'card-header bg-danger text-white d-flex align-items-center';
-                fields.forEach(el => el.disabled = true);
-
-                if (bookCount > 0 && impactEl) {
-                    impactEl.textContent = 'Hiện có ' + bookCount + ' đầu sách đang gắn thể loại này. Liên kết vẫn được giữ để khôi phục, và trên bảng sách sẽ hiển thị nhãn (Đã xóa).';
-                }
-
-                if (warnBox)   warnBox.classList.remove('d-none');
-                if (btnDelete) btnDelete.classList.remove('d-none');
-            }
-        }
-
-        card.classList.remove('d-none');
-        setTableDimmed(true);
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-
-    function closeItemCard() {
-        clearAllErrors();
-        currentMode = '';
-        const card = byId('itemActionCard');
-        if (card) card.classList.add('d-none');
-        setTableDimmed(false);
-    }
-
-    document.addEventListener('click', (e) => {
-        if (!(e.target instanceof Element)) return;
-        const trigger = e.target.closest('[data-action]');
-        if (!trigger) return;
-
-        const action = trigger.dataset.action;
-        if (action === 'add') {
-            openItemCard('add');
-        } else if (action === 'close') {
-            closeItemCard();
-        } else if (action === 'view' || action === 'edit' || action === 'delete') {
-            const id   = trigger.dataset.id || '';
-            const item = ITEMS_MAP[id];
-            if (!item) {
-                console.error('Không tìm thấy dữ liệu thể loại id =', id, ITEMS_MAP);
-                return;
-            }
-            openItemCard(action, item);
-        }
-    });
-
-    document.addEventListener('DOMContentLoaded', () => {
-        const form      = byId('categoryActionForm');
-        const inputName = byId('card_ten_the_loai');
-
-        if (inputName) {
-            inputName.addEventListener('input', () => clearFieldError('ten_the_loai'));
-        }
-
-        if (form) {
-            form.addEventListener('submit', (e) => {
-                const action = byId('card_action_type')?.value || '';
-                if (action === 'delete') return;
-                if (action === 'view') {
-                    e.preventDefault();
-                    return;
-                }
-
-                const errName = validateTenTheLoaiField();
-                if (errName) {
-                    e.preventDefault();
-                    applyFieldErrors({ ten_the_loai: errName });
-                }
-            });
-        }
-
-        if (SERVER_FORM_MODE === 'add') {
-            openItemCard('add', null, SERVER_FORM_OLD);
-            applyFieldErrors(SERVER_FORM_ERRORS);
-        } else if (SERVER_FORM_MODE === 'edit' && SERVER_FORM_ID > 0) {
-            const fallbackItem = SERVER_REOPEN_ITEM || {
-                id: SERVER_FORM_ID,
-                ma_tl: 'TL' + String(SERVER_FORM_ID).padStart(3, '0'),
-                ten_the_loai: SERVER_FORM_OLD?.ten_the_loai ?? '',
-                so_dau_sach: 0,
-            };
-            openItemCard('edit', fallbackItem, SERVER_FORM_OLD);
-            applyFieldErrors(SERVER_FORM_ERRORS);
-        }
-    });
-})();
+    window.CATEGORIES_CONFIG = <?= json_encode($categoriesConfig, $jsFlags) ?>;
 </script>
+<script src="<?= base_url('assets/js/categories.js') ?>"></script>
 <?= $this->endSection() ?>

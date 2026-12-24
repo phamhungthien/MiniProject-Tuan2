@@ -156,6 +156,10 @@ class EmployeeController extends BaseController
                     return redirect()->back()->with('error', 'Hồ sơ nhân viên không tồn tại hoặc đã bị xóa!');
                 }
 
+                if(($existing['vai_tro'] ?? '') === 'super_admin'){
+                    return redirect()->back()->with('error', 'Super admin chỉ được xem và sửa không được xóa mềm');
+                }
+
                 $currentUserId = (int) (session()->get('user_id') ?? 0);
                 if ($currentUserId > 0 && $currentUserId === $id) {
                     return redirect()->back()->with('error', 'Không thể xóa tài khoản đang đăng nhập!');
@@ -179,6 +183,97 @@ class EmployeeController extends BaseController
             return redirect()->to('/employees');
         } catch (\Throwable $e) {
             return redirect()->back()->with('error', 'Thao tác không thành công: ' . $e->getMessage());
+        }
+    }
+    // API lọc & phân trang nhân viên đang hoạt động (JSON)
+    public function filter()
+    {
+        try {
+            $model   = new EmployeeModel();
+            $keyword = trim((string) $this->request->getGet('keyword'));
+            $vai_tro = trim((string) $this->request->getGet('vai_tro'));
+
+            $limit = (int) ($this->request->getGet('limit') ?? 10);
+            if (!in_array($limit, [10, 25, 50], true)) {
+                $limit = 10;
+            }
+
+            $total_rows = $model->countEmployee($keyword, $vai_tro);
+            $total_page = max(1, (int) ceil($total_rows / $limit));
+
+            $page = (int) ($this->request->getGet('page') ?? 1);
+            if ($page < 1) {
+                $page = 1;
+            }
+            if ($page > $total_page) {
+                $page = $total_page;
+            }
+
+            $offset   = ($page - 1) * $limit;
+            $ds_users = $model->getEmployee($keyword, $vai_tro, $limit, $offset);
+
+            return $this->response->setJSON([
+                'ok'         => true,
+                'data'       => $ds_users,
+                'pagination' => [
+                    'page'       => $page,
+                    'limit'      => $limit,
+                    'total_rows' => $total_rows,
+                    'total_page' => $total_page,
+                    'showing'    => count($ds_users),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách nhân viên: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    // API lọc & phân trang nhân viên đã thu hồi (JSON)
+    public function filterTrash()
+    {
+        try {
+            $model   = new EmployeeModel();
+            $keyword = trim((string) $this->request->getGet('keyword'));
+            $vai_tro = trim((string) $this->request->getGet('vai_tro'));
+
+            $limit = (int) ($this->request->getGet('limit') ?? 10);
+            if (!in_array($limit, [10, 25, 50], true)) {
+                $limit = 10;
+            }
+
+            $total_rows = $model->countTrashedEmployees($keyword, $vai_tro);
+            $total_page = max(1, (int) ceil($total_rows / $limit));
+
+            $page = (int) ($this->request->getGet('page') ?? 1);
+            if ($page < 1) {
+                $page = 1;
+            }
+            if ($page > $total_page) {
+                $page = $total_page;
+            }
+
+            $offset   = ($page - 1) * $limit;
+            $ds_users = $model->getTrashedEmployees($keyword, $vai_tro, $limit, $offset);
+
+            return $this->response->setJSON([
+                'ok'         => true,
+                'data'       => $ds_users,
+                'pagination' => [
+                    'page'       => $page,
+                    'limit'      => $limit,
+                    'total_rows' => $total_rows,
+                    'total_page' => $total_page,
+                    'showing'    => count($ds_users),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'ok'      => false,
+                'message' => 'Không thể tải danh sách nhân viên đã thu hồi: ' . $e->getMessage(),
+            ]);
         }
     }
 
@@ -296,6 +391,9 @@ class EmployeeController extends BaseController
             }
 
             // 2. XÓA HẲN (DELETE accounts đã thu hồi & DELETE users)
+            if(($existing['vai_tro'] ?? '') === 'super_admin'){
+                return redirect()->to($redirectUrl)->with('error','Hồ sơ super_admin không thể xóa');
+            }
             $currentUserId = (int) (session()->get('user_id') ?? 0);
             if ($currentUserId > 0 && $currentUserId === $id) {
                 return redirect()->to($redirectUrl)->with('error', 'Không thể xóa hẳn tài khoản đang đăng nhập!');

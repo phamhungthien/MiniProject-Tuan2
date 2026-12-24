@@ -55,7 +55,7 @@ $old_username = (string) (session()->getFlashdata('old_username') ?? '');
 
                     <div class="mb-3">
                         <label class="form-label fw-semibold" for="username">Tên đăng nhập</label>
-                        <div class="input-group">
+                        <div class="input-group has-validation">
                             <input type="text"
                                    id="username"
                                    name="username"
