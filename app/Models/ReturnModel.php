@@ -14,7 +14,7 @@ class ReturnModel extends Model
     protected $returnType             = 'array';
     protected $useSoftDeletes         = false;
     protected $useTimestamps          = false;
-    protected $allowedFields          = ['phieu_muon_id', 'ngay_tra', 'deleted_at'];
+    protected $allowedFields          = ['ma_pt','phieu_muon_id', 'ngay_tra', 'deleted_at'];
     protected bool $updateOnlyChanged = false;
 
     private const VALID_CONDITIONS = [
@@ -313,6 +313,16 @@ class ReturnModel extends Model
             $nextId = $aiId;
         }
 
+        if ($this->db->fieldExists('ma_pt', $this->table)) {
+            while (
+                $this->db->table($this->table)
+                    ->where('ma_pt', sprintf('PT%03d', $nextId))
+                    ->countAllResults() > 0
+            ) {
+                $nextId++;
+            }
+        }
+
         return sprintf('PT%03d', $nextId);
     }
 
@@ -418,16 +428,39 @@ class ReturnModel extends Model
         }
 
         // 4. Lưu vào database (transaction)
+        $generatedCode = null;
+        if ($actionType === 'add' && $this->db->fieldExists('ma_pt', $this->table)) {
+            $generatedCode = $this->getNextCode();
+        }
+
         $this->db->transBegin();
 
         try {
             if ($actionType === 'add') {
-                $this->insert([
+                $okInsert = $this->insert([
+                    'ma_pt'         => 'TMP' . bin2hex(random_bytes(5)),
                     'phieu_muon_id' => $phieuMuonId,
                     'ngay_tra'      => $ngayTra,
                     'deleted_at'    => 0,
                 ]);
+                if ($okInsert === false) {
+                    $errMsg = trim((string) ($this->db->error()['message'] ?? ''));
+                    throw new RuntimeException(
+                        'Không thể tạo phiếu trả mới!' . ($errMsg !== '' ? ' (' . $errMsg . ')' : '')
+                    );
+                }
+
                 $ptId = (int) $this->getInsertID();
+                if ($ptId <= 0) {
+                    throw new RuntimeException('Không lấy được ID phiếu trả vừa tạo!');
+                }
+
+                if ($this->db->table($this->table)->where('id', $ptId)->update(['ma_pt' => sprintf('PT%03d', $ptId)]) === false) {
+                    $errMsg = trim((string) ($this->db->error()['message'] ?? ''));
+                    throw new RuntimeException(
+                        'Không thể cập nhật mã phiếu trả!' . ($errMsg !== '' ? ' (' . $errMsg . ')' : '')
+                    );
+                }
             } else {
                 $oldPmId = (int) ($oldPt['phieu_muon_id'] ?? 0);
 
@@ -488,12 +521,18 @@ class ReturnModel extends Model
                 $slTra     = (int) $ct['so_luong'];
                 $tinhTrang = $mapTinhTrangPost[$sId] ?? 'Bình thường';
 
-                $this->db->table('chi_tiet_phieu_tra')->insert([
+                $okCt = $this->db->table('chi_tiet_phieu_tra')->insert([
                     'phieu_tra_id' => $ptId,
                     'sach_id'      => $sId,
                     'so_luong'     => $slTra,
                     'tinh_trang'   => $tinhTrang,
                 ]);
+                if ($okCt === false) {
+                    $errMsg = trim((string) ($this->db->error()['message'] ?? ''));
+                    throw new RuntimeException(
+                        'Không thể lưu chi tiết phiếu trả!' . ($errMsg !== '' ? ' (' . $errMsg . ')' : '')
+                    );
+                }
 
                 if ($tinhTrang !== 'Mất / Hư hỏng nặng') {
                     $sCur = $this->db->table('sach')->where('id', $sId)->get()->getRowArray();
@@ -503,27 +542,42 @@ class ReturnModel extends Model
                             ? (($newSl > 0) ? 'Sẵn sàng' : 'Tạm hết')
                             : 'Sách hỏng';
 
-                        $this->db->table('sach')->where('id', $sId)->update([
+                        $okSach = $this->db->table('sach')->where('id', $sId)->update([
                             'so_luong'   => $newSl,
                             'trang_thai' => $newSt,
                         ]);
+                        if ($okSach === false) {
+                            $errMsg = trim((string) ($this->db->error()['message'] ?? ''));
+                            throw new RuntimeException(
+                                'Không thể cập nhật tồn kho sách!' . ($errMsg !== '' ? ' (' . $errMsg . ')' : '')
+                            );
+                        }
                     }
                 }
             }
 
             // Cập nhật trạng thái phiếu mượn thành 'Đã trả'
-            $this->db->table('phieu_muon')->where('id', $phieuMuonId)->update([
+            $okPm = $this->db->table('phieu_muon')->where('id', $phieuMuonId)->update([
                 'trang_thai' => 'Đã trả',
             ]);
+            if ($okPm === false) {
+                $errMsg = trim((string) ($this->db->error()['message'] ?? ''));
+                throw new RuntimeException(
+                    'Không thể cập nhật trạng thái phiếu mượn!' . ($errMsg !== '' ? ' (' . $errMsg . ')' : '')
+                );
+            }
 
             if ($this->db->transStatus() === false) {
+                $errMsg = trim((string) ($this->db->error()['message'] ?? ''));
                 $this->db->transRollback();
-                throw new RuntimeException('Không thể lưu dữ liệu phiếu trả vào cơ sở dữ liệu!');
+                throw new RuntimeException(
+                    'Không thể lưu dữ liệu phiếu trả vào cơ sở dữ liệu!' . ($errMsg !== '' ? ' (' . $errMsg . ')' : '')
+                );
             }
 
             $this->db->transCommit();
 
-            return ['ok' => true, 'code' => sprintf('PT%03d', $ptId)];
+            return ['ok' => true, 'code' => $generatedCode ?? sprintf('PT%03d', $ptId)];
         } catch (\Throwable $e) {
             $this->db->transRollback();
             throw $e;

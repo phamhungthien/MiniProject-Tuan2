@@ -14,7 +14,7 @@ class BorrowModel extends Model
     protected $returnType             = 'array';
     protected $useSoftDeletes         = false;
     protected $useTimestamps          = false;
-    protected $allowedFields          = ['user_id', 'ngay_muon', 'han_tra', 'ho_ten_nguoi_muon', 'so_dien_thoai_nguoi_muon', 'email_nguoi_muon', 'trang_thai', 'deleted_at'];
+    protected $allowedFields          = ['ma_pm','user_id', 'ngay_muon', 'han_tra', 'ho_ten_nguoi_muon', 'so_dien_thoai_nguoi_muon', 'email_nguoi_muon', 'trang_thai', 'deleted_at'];
     protected bool $updateOnlyChanged = false;
 
     private array $formErrors                   = [];
@@ -331,6 +331,16 @@ class BorrowModel extends Model
             $nextId = $aiId;
         }
 
+        if ($this->db->fieldExists('ma_pm', $this->table)) {
+            while (
+                $this->db->table($this->table)
+                    ->where('ma_pm', sprintf('PM%03d', $nextId))
+                    ->countAllResults() > 0
+            ) {
+                $nextId++;
+            }
+        }
+
         return sprintf('PM%03d', $nextId);
     }
 
@@ -571,17 +581,40 @@ class BorrowModel extends Model
             'trang_thai'               => $validStatus,
         ];
 
+        $generatedCode = null;
+        if ($actionType === 'add' && $this->db->fieldExists('ma_pm', $this->table)) {
+            $generatedCode    = $this->getNextCode();
+            $payload['ma_pm'] = $generatedCode;
+        }
+
         $this->db->transBegin();
 
         try {
             if ($actionType === 'add') {
+                $payload['ma_pm']      = 'TMP' . bin2hex(random_bytes(5));
                 $payload['deleted_at'] = 0;
+
                 if ($this->insert($payload) === false) {
-                    throw new RuntimeException('Không thể tạo phiếu mượn mới!');
+                    $dbErr  = $this->db->error();
+                    $errMsg = trim((string) ($dbErr['message'] ?? ''));
+                    if ($errMsg === '' && !empty($this->errors())) {
+                        $errMsg = implode('; ', $this->errors());
+                    }
+                    throw new RuntimeException(
+                        'Không thể tạo phiếu mượn mới!' . ($errMsg !== '' ? ' (' . $errMsg . ')' : '')
+                    );
                 }
+
                 $pmId = (int) $this->getInsertID();
                 if ($pmId <= 0) {
-                    throw new RuntimeException('Không lấy được mã phiếu mượn vừa tạo!');
+                    throw new RuntimeException('Không lấy được ID phiếu mượn vừa tạo!');
+                }
+
+                if ($this->db->table($this->table)->where('id', $pmId)->update(['ma_pm' => sprintf('PM%03d', $pmId)]) === false) {
+                    $errMsg = trim((string) ($this->db->error()['message'] ?? ''));
+                    throw new RuntimeException(
+                        'Không thể cập nhật mã phiếu mượn!' . ($errMsg !== '' ? ' (' . $errMsg . ')' : '')
+                    );
                 }
             } else {
                 // Hoàn trả số lượng sách cũ vào kho trước khi cập nhật chi tiết mới
@@ -637,7 +670,7 @@ class BorrowModel extends Model
 
             $this->db->transCommit();
 
-            return sprintf('PM%03d', $pmId);
+            return $generatedCode ?? sprintf('PM%03d', $pmId);
         } catch (\Throwable $e) {
             $this->db->transRollback();
             throw $e;
