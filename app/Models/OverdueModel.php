@@ -163,12 +163,17 @@ class OverdueModel extends Model
         $builder = $this->db->table('phieu_muon pm')
             ->join('users u', 'u.id = pm.user_id', 'left')
             ->join($ptSub, 'pt_agg.phieu_muon_id = pm.id', 'left')
+            ->join('phieu_tra pt_last', 'pt_last.id = pt_agg.last_pt_id', 'left')
             ->where('pm.deleted_at', 0);
 
         if ($mode === 'tra_tre') {
             $builder->where('pm.trang_thai', 'Đã trả')
                 ->where('pt_agg.max_ngay_tra IS NOT NULL', null, false)
-                ->where('pt_agg.max_ngay_tra > pm.han_tra', null, false);
+                ->groupStart()
+                    ->where('pt_agg.max_ngay_tra > pm.han_tra', null, false)
+                    ->orWhere("EXISTS (SELECT 1 FROM phieu_phat pp_late WHERE pp_late.phieu_muon_id = pm.id AND pp_late.loai_phat = 'Quá hạn' AND pp_late.deleted_at = 0)", null, false)
+                    ->orWhere('pt_agg.max_ngay_tra > (SELECT gh_first.han_tra_cu FROM gia_han_phieu_muon gh_first WHERE gh_first.phieu_muon_id = pm.id ORDER BY gh_first.id ASC LIMIT 1)', null, false)
+                ->groupEnd();
         } else {
             $builder->where('pm.trang_thai !=', 'Đã trả')
                 ->groupStart()
@@ -219,14 +224,16 @@ class OverdueModel extends Model
     {
         $todayEsc = $this->db->escape($today);
         $diffExpr = ($mode === 'tra_tre')
-            ? 'GREATEST(0, DATEDIFF(pt_agg.max_ngay_tra, pm.han_tra)) AS so_ngay_qua_han'
+            ? 'GREATEST(0, COALESCE(DATEDIFF(pt_agg.max_ngay_tra, pm.han_tra), 0), '
+              . "COALESCE((SELECT MAX(pp_late.so_ngay_qua_han) FROM phieu_phat pp_late WHERE pp_late.phieu_muon_id = pm.id AND pp_late.loai_phat = 'Quá hạn' AND pp_late.deleted_at = 0), 0), "
+              . 'COALESCE(DATEDIFF(pt_agg.max_ngay_tra, (SELECT gh_first.han_tra_cu FROM gia_han_phieu_muon gh_first WHERE gh_first.phieu_muon_id = pm.id ORDER BY gh_first.id ASC LIMIT 1)), 0)) AS so_ngay_qua_han'
             : "GREATEST(0, DATEDIFF({$todayEsc}, pm.han_tra)) AS so_ngay_qua_han";
 
         $rows = $this->buildOverdueQuery($keyword, $mode, $filterState, $today)
             ->select(
                 'pm.id, pm.ma_pm, pm.user_id, pm.ngay_muon, pm.han_tra, pm.ho_ten_nguoi_muon, '
                 . 'pm.so_dien_thoai_nguoi_muon, pm.email_nguoi_muon, pm.trang_thai, '
-                . 'u.ho_ten AS ten_nhan_vien, pt_agg.max_ngay_tra, pt_agg.last_pt_id'
+                . 'u.ho_ten AS ten_nhan_vien, pt_agg.max_ngay_tra, pt_agg.last_pt_id, pt_last.ma_pt'
             )
             ->select($diffExpr, false)
             ->orderBy('so_ngay_qua_han', 'DESC')
@@ -245,25 +252,37 @@ class OverdueModel extends Model
         $fineMap  = $this->getFineSummaryMap($pmIds);
 
         foreach ($rows as &$row) {
-            $pmId      = (int) $row['id'];
-            $books     = $booksMap[$pmId] ?? [];
-            $renewCnt  = $renewMap[$pmId] ?? 0;
-            $fineInfo  = $fineMap[$pmId] ?? [
-                'total_fines'        => 0,
-                'unpaid_fines'       => 0,
-                'unpaid_amount'      => 0.0,
-                'paid_amount'        => 0.0,
-                'has_unpaid_overdue' => false,
+            $pmId     = (int) $row['id'];
+            $books    = $booksMap[$pmId] ?? [];
+            $renewCnt = $renewMap[$pmId] ?? 0;
+            $fineInfo = $fineMap[$pmId] ?? [
+                'total_fines'           => 0,
+                'unpaid_fines'          => 0,
+                'unpaid_amount'         => 0.0,
+                'paid_amount'           => 0.0,
+                'billed_overdue_days'   => 0,
+                'billed_overdue_amount' => 0.0,
+                'has_unpaid_overdue'    => false,
             ];
-            $lateDays  = max(0, (int) ($row['so_ngay_qua_han'] ?? 0));
-            $bookNames = array_map(static fn(array $b): string => $b['ten_sach'] . ' (x' . $b['so_luong'] . ')', $books);
 
-            $row['id']                 = $pmId;
-            $row['ma_pm_hien_thi']     = $this->formatBorrowCode($row);
-            $row['ma_pt_hien_thi']     = !empty($row['last_pt_id']) ? sprintf('PT%03d', (int) $row['last_pt_id']) : '';
+            $lateDays      = max(0, (int) ($row['so_ngay_qua_han'] ?? 0));
+            $billedDays    = (int) $fineInfo['billed_overdue_days'];
+            $billedAmount  = (float) $fineInfo['billed_overdue_amount'];
+            $remainingDays = max(0, $lateDays - $billedDays);
+            $bookNames     = array_map(static fn(array $b): string => $b['ten_sach'] . ' (x' . $b['so_luong'] . ')', $books);
+
+            $row['id']             = $pmId;
+            $row['ma_pm_hien_thi'] = $this->formatBorrowCode($row);
+            $row['ma_pt_hien_thi'] = !empty($row['last_pt_id'])
+                ? $this->formatReturnCode([
+                    'ma_pt'        => $row['ma_pt'] ?? '',
+                    'phieu_tra_id' => $row['last_pt_id'],
+                ])
+                : '';
+
             $row['is_returned']        = ($row['trang_thai'] === 'Đã trả');
             $row['so_ngay_qua_han']    = $lateDays;
-            $row['tien_phat_du_kien']  = $lateDays * self::FINE_PER_DAY;
+            $row['tien_phat_du_kien']  = max(0, ($lateDays * self::FINE_PER_DAY) - $billedAmount);
             $row['tong_so_sach']       = (int) array_sum(array_column($books, 'so_luong'));
             $row['books']              = $books;
             $row['books_summary']      = implode(', ', $bookNames);
@@ -275,7 +294,7 @@ class OverdueModel extends Model
             $row['unpaid_amount']      = $fineInfo['unpaid_amount'];
             $row['paid_amount']        = $fineInfo['paid_amount'];
             $row['has_unpaid_overdue'] = $fineInfo['has_unpaid_overdue'];
-            $row['can_create_overdue'] = ($lateDays > 0 && !$fineInfo['has_unpaid_overdue']);
+            $row['can_create_overdue'] = ($remainingDays > 0 && !$fineInfo['has_unpaid_overdue']);
         }
         unset($row);
 
@@ -341,6 +360,8 @@ class OverdueModel extends Model
             ->select("SUM(CASE WHEN trang_thai = 'Chưa thu' THEN 1 ELSE 0 END) AS unpaid_fines", false)
             ->select("COALESCE(SUM(CASE WHEN trang_thai = 'Chưa thu' THEN so_tien_phat ELSE 0 END), 0) AS unpaid_amount", false)
             ->select("COALESCE(SUM(CASE WHEN trang_thai = 'Đã thu' THEN so_tien_phat ELSE 0 END), 0) AS paid_amount", false)
+            ->select("COALESCE(SUM(CASE WHEN loai_phat = 'Quá hạn' AND trang_thai IN ('Đã thu', 'Miễn giảm') THEN so_ngay_qua_han ELSE 0 END), 0) AS billed_overdue_days", false)
+            ->select("COALESCE(SUM(CASE WHEN loai_phat = 'Quá hạn' AND trang_thai IN ('Đã thu', 'Miễn giảm') THEN so_tien_phat ELSE 0 END), 0) AS billed_overdue_amount", false)
             ->select("SUM(CASE WHEN loai_phat = 'Quá hạn' AND trang_thai = 'Chưa thu' THEN 1 ELSE 0 END) AS unpaid_overdue", false)
             ->whereIn('phieu_muon_id', array_map('intval', $pmIds))
             ->where('deleted_at', 0)
@@ -351,11 +372,13 @@ class OverdueModel extends Model
         $map = [];
         foreach ($rows as $row) {
             $map[(int) $row['phieu_muon_id']] = [
-                'total_fines'        => (int) $row['total_fines'],
-                'unpaid_fines'       => (int) $row['unpaid_fines'],
-                'unpaid_amount'      => (float) $row['unpaid_amount'],
-                'paid_amount'        => (float) $row['paid_amount'],
-                'has_unpaid_overdue' => ((int) $row['unpaid_overdue'] > 0),
+                'total_fines'           => (int) $row['total_fines'],
+                'unpaid_fines'          => (int) $row['unpaid_fines'],
+                'unpaid_amount'         => (float) $row['unpaid_amount'],
+                'paid_amount'           => (float) $row['paid_amount'],
+                'billed_overdue_days'   => (int) $row['billed_overdue_days'],
+                'billed_overdue_amount' => (float) $row['billed_overdue_amount'],
+                'has_unpaid_overdue'    => ((int) $row['unpaid_overdue'] > 0),
             ];
         }
         return $map;
@@ -474,7 +497,7 @@ class OverdueModel extends Model
         }
 
         $returnRow = $this->db->table('phieu_tra')
-            ->select('id, ma_pt, ngay_tra, ghi_chu')
+            ->select('id, ma_pt, ngay_tra')
             ->where('phieu_muon_id', $pmId)
             ->where('deleted_at', 0)
             ->orderBy('id', 'DESC')
@@ -613,10 +636,9 @@ class OverdueModel extends Model
             }
 
             $soNgayGiaHan = $this->diffDays($hanTraCu, $hanTraMoi);
-            $maGh         = $this->getNextCode('gia_han_phieu_muon', 'ma_gh', 'GH');
 
             $inserted = $this->db->table('gia_han_phieu_muon')->insert([
-                'ma_gh'           => $maGh,
+                'ma_gh'           => 'T' . bin2hex(random_bytes(4)),
                 'phieu_muon_id'   => $pmId,
                 'user_id'         => $userId,
                 'han_tra_cu'      => $hanTraCu,
@@ -624,6 +646,12 @@ class OverdueModel extends Model
                 'so_ngay_gia_han' => $soNgayGiaHan,
                 'ly_do'           => ($lyDo !== '') ? mb_substr($lyDo, 0, 255) : null,
             ]);
+            $ghId        = $inserted ? (int) $this->db->insertID() : 0;
+            $maGh        = $ghId > 0 ? sprintf('GH%03d', $ghId) : '';
+
+            $updatedCode = $ghId > 0 && $this->db->table('gia_han_phieu_muon')
+                ->where('id', $ghId)
+                ->update(['ma_gh' => $maGh]);
 
             $updated = $this->db->table('phieu_muon')
                 ->where('id', $pmId)
@@ -633,7 +661,7 @@ class OverdueModel extends Model
                     'trang_thai' => 'Đang mượn',
                 ]);
 
-            if (!$inserted || !$updated || $this->db->transStatus() === false) {
+            if (!$inserted || !$updatedCode || !$updated || $this->db->transStatus() === false) {
                 $this->db->transRollback();
                 throw new RuntimeException('Không thể lưu dữ liệu gia hạn phiếu mượn.');
             }
@@ -720,10 +748,30 @@ class OverdueModel extends Model
                     throw new RuntimeException('Phiếu mượn này hiện không có ngày quá hạn để tính phạt tự động.');
                 }
 
+                $billedRow = $this->db->table('phieu_phat')
+                    ->select('COALESCE(SUM(so_ngay_qua_han), 0) AS billed_days', false)
+                    ->where('phieu_muon_id', $pmId)
+                    ->where('loai_phat', 'Quá hạn')
+                    ->whereIn('trang_thai', ['Đã thu', 'Miễn giảm'])
+                    ->where('deleted_at', 0)
+                    ->get()
+                    ->getRowArray();
+
+                $billedDays   = (int) ($billedRow['billed_days'] ?? 0);
+                $billableDays = $soNgayQuaHan - $billedDays;
+
+                if ($billableDays <= 0) {
+                    $this->db->transRollback();
+                    throw new RuntimeException('Toàn bộ số ngày quá hạn (' . $soNgayQuaHan . ' ngày) của phiếu này đã được lập và xử lý phạt.');
+                }
+
                 $mucPhatMoiNgay = self::FINE_PER_DAY;
-                $soTienPhat     = $soNgayQuaHan * $mucPhatMoiNgay;
+                $soTienPhat     = $billableDays * $mucPhatMoiNgay;
+                $soNgayQuaHan   = $billableDays;
                 if ($lyDo === '') {
-                    $lyDo = 'Trả sách quá hạn ' . $soNgayQuaHan . ' ngày';
+                    $lyDo = $billedDays > 0
+                        ? 'Phạt quá hạn bổ sung ' . $billableDays . ' ngày (đã xử lý ' . $billedDays . ' ngày trước đó)'
+                        : 'Trả sách quá hạn ' . $billableDays . ' ngày';
                 }
             } else {
                 $cleanMoney = str_replace([',', '.', ' '], '', $rawMoney);
@@ -741,10 +789,8 @@ class OverdueModel extends Model
                 $soTienPhat     = (float) $cleanMoney;
             }
 
-            $maPp = $this->getNextCode('phieu_phat', 'ma_pp', 'PP');
-
             $inserted = $this->insert([
-                'ma_pp'             => $maPp,
+                'ma_pp'             => 'T' . bin2hex(random_bytes(4)),
                 'phieu_muon_id'     => $pmId,
                 'phieu_tra_id'      => $phieuTraId,
                 'user_id'           => $userId,
@@ -760,9 +806,31 @@ class OverdueModel extends Model
                 'deleted_at'        => 0,
             ]);
 
-            if ($inserted === false || $this->db->transStatus() === false) {
+            if ($inserted === false) {
+                $errMsg = trim((string) ($this->db->error()['message'] ?? ''));
                 $this->db->transRollback();
-                throw new RuntimeException('Không thể lập phiếu phạt.');
+                throw new RuntimeException(
+                    'Không thể lập phiếu phạt.' . ($errMsg !== '' ? ' (' . $errMsg . ')' : '')
+                );
+            }
+
+            $ppId = (int) $this->getInsertID();
+            if ($ppId <= 0) {
+                $this->db->transRollback();
+                throw new RuntimeException('Không lấy được ID phiếu phạt vừa tạo.');
+            }
+
+            $maPp        = sprintf('PP%03d', $ppId);
+            $updatedCode = $this->db->table($this->table)
+                ->where('id', $ppId)
+                ->update(['ma_pp' => $maPp]);
+
+            if ($updatedCode === false || $this->db->transStatus() === false) {
+                $errMsg = trim((string) ($this->db->error()['message'] ?? ''));
+                $this->db->transRollback();
+                throw new RuntimeException(
+                    'Không thể cập nhật mã phiếu phạt.' . ($errMsg !== '' ? ' (' . $errMsg . ')' : '')
+                );
             }
 
             $this->db->transCommit();

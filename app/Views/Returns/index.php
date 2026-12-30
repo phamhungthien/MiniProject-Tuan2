@@ -154,18 +154,26 @@ $toast_class     = $toast_error ? 'text-bg-danger' : 'text-bg-success';
                             <select name="phieu_muon_id" id="card_phieu_muon_id" class="form-select editable-field">
                                 <option value="">-- Chọn phiếu mượn cần trả --</option>
                                 <?php foreach ($ds_phieu_muon_all as $pm):
-                                    $pmNgayMuon = !empty($pm['ngay_muon']) ? substr((string) $pm['ngay_muon'], 0, 10) : '';
-                                    $pmHanTra   = !empty($pm['han_tra']) ? substr((string) $pm['han_tra'], 0, 10) : '';
-                                    $pmDeleted  = (int) ($pm['deleted_at'] ?? 0);
-                                    $pmHasRet   = (int) ($pm['has_return'] ?? 0);
+                                    $pmNgayMuon  = !empty($pm['ngay_muon']) ? substr((string) $pm['ngay_muon'], 0, 10) : '';
+                                    $pmHanTra    = !empty($pm['han_tra']) ? substr((string) $pm['han_tra'], 0, 10) : '';
+                                    $pmHanTraGoc = !empty($pm['han_tra_goc']) ? substr((string) $pm['han_tra_goc'], 0, 10) : '';
+                                    $pmPhatNgay  = max(0, (int) ($pm['phat_qua_han_ngay'] ?? 0));
+                                    $pmDeleted   = (int) ($pm['deleted_at'] ?? 0);
+                                    $pmHasRet    = (int) ($pm['has_return'] ?? 0);
+                                    $pmCode      = trim((string) ($pm['ma_pm'] ?? ''));
+                                    if ($pmCode === '') {
+                                        $pmCode = sprintf('PM%03d', (int) $pm['id']);
+                                    }
                                 ?>
                                     <option value="<?= esc($pm['id']) ?>"
                                             data-ngay-muon="<?= esc($pmNgayMuon) ?>"
                                             data-han-tra="<?= esc($pmHanTra) ?>"
+                                            data-han-tra-goc="<?= esc($pmHanTraGoc) ?>"
+                                            data-phat-qua-han-ngay="<?= $pmPhatNgay ?>"
                                             data-trang-thai="<?= esc($pm['trang_thai']) ?>"
                                             data-deleted="<?= $pmDeleted ?>"
                                             data-has-return="<?= $pmHasRet ?>">
-                                        <?= sprintf('PM%03d', (int) $pm['id']) ?> - <?= esc($pm['ho_ten_nguoi_muon']) ?>
+                                        <?= esc($pmCode) ?> - <?= esc($pm['ho_ten_nguoi_muon']) ?>
                                         (Mượn: <?= $pmNgayMuon !== '' ? date('d/m/Y', strtotime($pmNgayMuon)) : '-' ?> | <?= esc($pm['trang_thai']) ?><?= $pmDeleted === 1 ? ' - Đã xóa' : '' ?>)
                                     </option>
                                 <?php endforeach; ?>
@@ -241,18 +249,78 @@ $toast_class     = $toast_error ? 'text-bg-danger' : 'text-bg-success';
                             <th class="text-center" width="130">SĐT</th>
                             <th class="text-center" width="120">Ngày trả</th>
                             <th class="text-center" width="115">Số sách trả</th>
-                            <th class="text-center" width="130">Tình trạng hạn</th>
+                            <th class="text-center" width="185">Tình trạng hạn</th>
                             <th class="text-center" width="140">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody id="returnTableBody">
+                        <?php
+                        $resolveDueMeta = static function (array $pt): array {
+                            $hasHanTra      = ((int) ($pt['has_han_tra'] ?? 0) === 1);
+                            $isLate         = ((int) ($pt['is_late'] ?? 0) === 1);
+                            $ngayTra        = substr((string) ($pt['ngay_tra'] ?? ''), 0, 10);
+                            $hanTra         = substr((string) ($pt['han_tra'] ?? ''), 0, 10);
+                            $hanTraGoc      = substr((string) ($pt['han_tra_goc'] ?? ''), 0, 10);
+                            $phatQuaHanNgay = max(0, (int) ($pt['phat_qua_han_ngay'] ?? 0));
+
+                            $calcDiff = static function (string $from, string $to): int {
+                                if ($from === '' || $to === '') {
+                                    return 0;
+                                }
+                                $f = \DateTimeImmutable::createFromFormat('!Y-m-d', $from);
+                                $t = \DateTimeImmutable::createFromFormat('!Y-m-d', $to);
+                                if (!$f || !$t || $f->format('Y-m-d') !== $from || $t->format('Y-m-d') !== $to) {
+                                    return 0;
+                                }
+                                return (int) $f->diff($t)->format('%r%a');
+                            };
+
+                            if ($isLate || ($hanTra !== '' && $ngayTra !== '' && $ngayTra > $hanTra)) {
+                                $days = $calcDiff($hanTra, $ngayTra);
+                                return [
+                                    'text' => $days > 0 ? "Trễ {$days} ngày" : 'Trả trễ hạn',
+                                    'cls'  => 'bg-danger',
+                                ];
+                            }
+
+                            if ($phatQuaHanNgay > 0) {
+                                return [
+                                    'text' => "Trễ {$phatQuaHanNgay} ngày (đã lập phạt)",
+                                    'cls'  => 'bg-warning text-dark',
+                                ];
+                            }
+
+                            if ($hanTraGoc !== '' && $ngayTra !== '' && $ngayTra > $hanTraGoc) {
+                                $days = $calcDiff($hanTraGoc, $ngayTra);
+                                if ($days > 0) {
+                                    return [
+                                        'text' => "Trễ {$days} ngày (đã gia hạn)",
+                                        'cls'  => 'bg-warning text-dark',
+                                    ];
+                                }
+                            }
+
+                            if (!$hasHanTra) {
+                                return ['text' => '-', 'cls' => 'bg-secondary'];
+                            }
+
+                            return ['text' => 'Đúng hạn', 'cls' => 'bg-success'];
+                        };
+                        ?>
                         <?php if (empty($ds_phieu_tra)): ?>
                             <tr><td colspan="8" class="text-center py-4 text-muted">Không có dữ liệu phiếu trả phù hợp.</td></tr>
                         <?php else: foreach ($ds_phieu_tra as $pt):
-                            $pt_id       = (int) $pt['id'];
-                            $pm_deleted  = ((int) ($pt['pm_deleted'] ?? 0) === 1);
-                            $has_han_tra = ((int) ($pt['has_han_tra'] ?? 0) === 1);
-                            $is_late     = ((int) ($pt['is_late'] ?? 0) === 1);
+                            $pt_id      = (int) $pt['id'];
+                            $pm_deleted = ((int) ($pt['pm_deleted'] ?? 0) === 1);
+                            $pt_code    = trim((string) ($pt['ma_phieu_tra'] ?? ''));
+                            if ($pt_code === '') {
+                                $pt_code = sprintf('PT%03d', $pt_id);
+                            }
+                            $pm_code    = trim((string) ($pt['ma_phieu_muon'] ?? ''));
+                            if ($pm_code === '') {
+                                $pm_code = sprintf('PM%03d', (int) $pt['phieu_muon_id']);
+                            }
+                            $due_meta   = $resolveDueMeta($pt);
 
                             $items_map[$pt_id] = $pt;
                             if ($form_mode === 'edit' && $form_id > 0 && $pt_id === $form_id) {
@@ -260,11 +328,9 @@ $toast_class     = $toast_error ? 'text-bg-danger' : 'text-bg-success';
                             }
                         ?>
                             <tr>
-                                <td class="text-center text-nowrap fw-semibold text-secondary">
-                                    <?= esc($pt['ma_phieu_tra'] ?? sprintf('PT%03d', $pt_id)) ?>
-                                </td>
+                                <td class="text-center text-nowrap fw-semibold text-secondary"><?= esc($pt_code) ?></td>
                                 <td class="text-center text-nowrap fw-semibold text-primary">
-                                    <?= esc($pt['ma_phieu_muon'] ?? sprintf('PM%03d', (int) $pt['phieu_muon_id'])) ?>
+                                    <?= esc($pm_code) ?>
                                     <?php if ($pm_deleted): ?>
                                         <span class="badge bg-secondary-subtle text-secondary ms-1">Đã xóa</span>
                                     <?php endif; ?>
@@ -282,13 +348,7 @@ $toast_class     = $toast_error ? 'text-bg-danger' : 'text-bg-success';
                                     <span class="badge bg-secondary"><?= (int) $pt['tong_sach_tra'] ?> quyển</span>
                                 </td>
                                 <td class="text-center text-nowrap">
-                                    <?php if (!$has_han_tra): ?>
-                                        <span class="badge bg-secondary">-</span>
-                                    <?php elseif ($is_late): ?>
-                                        <span class="badge bg-danger">Trả trễ hạn</span>
-                                    <?php else: ?>
-                                        <span class="badge bg-success">Đúng hạn</span>
-                                    <?php endif; ?>
+                                    <span class="badge <?= esc($due_meta['cls']) ?>"><?= esc($due_meta['text']) ?></span>
                                 </td>
                                 <td class="text-center text-nowrap" style="width: 140px;">
                                     <div class="d-flex justify-content-center align-items-center gap-1 flex-nowrap">
@@ -296,12 +356,10 @@ $toast_class     = $toast_error ? 'text-bg-danger' : 'text-bg-success';
                                                 data-action="view" data-id="<?= $pt_id ?>">
                                             <i class="bi bi-eye"></i>
                                         </button>
-
                                         <button type="button" class="btn btn-sm btn-warning" title="Sửa"
                                                 data-action="edit" data-id="<?= $pt_id ?>">
                                             <i class="bi bi-pencil-square"></i>
                                         </button>
-
                                         <button type="button" class="btn btn-sm btn-danger" title="Xóa mềm"
                                                 data-action="delete" data-id="<?= $pt_id ?>">
                                             <i class="bi bi-trash"></i>

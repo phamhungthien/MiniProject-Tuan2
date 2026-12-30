@@ -68,6 +68,28 @@ class ReturnModel extends Model
             . 'pm.ho_ten_nguoi_muon, pm.so_dien_thoai_nguoi_muon, pm.ngay_muon, pm.han_tra, '
             . 'COALESCE(SUM(ct.so_luong), 0) AS tong_sach_tra';
 
+        
+        $hasPhieuPhat = $this->db->tableExists('phieu_phat');
+        $hasGiaHan    = $this->db->tableExists('gia_han_phieu_muon');
+
+        $overdueFineSelect = $hasPhieuPhat
+            ? '(SELECT COALESCE(SUM(pp.so_ngay_qua_han), 0) FROM phieu_phat pp'
+            . ' WHERE pp.phieu_muon_id = pt.phieu_muon_id'
+            . " AND pp.loai_phat = 'Quá hạn' AND pp.deleted_at = 0) AS phat_qua_han_ngay"
+            : '0 AS phat_qua_han_ngay';
+
+        $origDueSelect = $hasGiaHan
+            ? '(SELECT gh.han_tra_cu FROM gia_han_phieu_muon gh'
+            . ' WHERE gh.phieu_muon_id = pt.phieu_muon_id'
+            . ' ORDER BY gh.id ASC LIMIT 1) AS han_tra_goc'
+            : 'NULL AS han_tra_goc';
+
+        $selectCols .= ',
+            pm.han_tra,
+            pt.ma_pt AS ma_phieu_tra, 
+            pm.ma_pm AS ma_phieu_muon, '
+            . $overdueFineSelect . ', ' . $origDueSelect;
+
         $groupCols = [
             'pt.id',
             'pt.phieu_muon_id',
