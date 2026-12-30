@@ -1,1 +1,4 @@
 .env
+/vendor/
+.env
+/writable/uploads/exports/*
