@@ -210,6 +210,14 @@ $roleLabel   = match ($currentRole) {
                   <p>Phiếu trả</p>
                 </a>
               </li>
+              
+              <li class="nav-item">
+                <a href="<?= base_url('overdue') ?>" class="nav-link <?= url_is('overdue*') ? 'active' : '' ?>">
+                  <i class="nav-icon bi bi-exclamation-octagon"></i>
+                  <p>Quá hạn &amp; Phạt</p>
+                </a>
+              </li>
+              
             </ul>
           </nav>
         </div>

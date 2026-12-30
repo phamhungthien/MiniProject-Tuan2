@@ -26,6 +26,15 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->post('returns/handle', 'ReturnController::handle');
     $routes->get('returns/filter', 'ReturnController::filter');
 
+    //Phiếu phạt
+    $routes->get('overdue', 'OverdueController::index');
+    $routes->get('overdue/filter', 'OverdueController::filter');
+    $routes->get('overdue/fines/filter', 'OverdueController::filterFines');
+    $routes->get('overdue/detail/(:num)', 'OverdueController::detail/$1');
+    $routes->post('overdue/handle', 'OverdueController::handle');
+    $routes->get('overdue/export-excel', 'OverdueController::exportExcel');
+    $routes->get('overdue/export-word', 'OverdueController::exportWord');
+
     // Khu vực quản trị (chỉ qtv và super_admin)
     $routes->group('', ['filter' => 'role:qtv,super_admin'], static function ($routes) {
         $routes->post('books/handle', 'BookController::handle');

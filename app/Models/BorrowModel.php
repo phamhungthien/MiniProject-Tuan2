@@ -884,9 +884,9 @@ class BorrowModel extends Model
         }
     }
 
-    /**
-     * Xóa hẳn phiếu mượn đang thu hồi (xóa chi_tiet_phieu_muon rồi xóa phieu_muon, không thay đổi tồn kho)
-     */
+    
+    // Xóa hẳn phiếu mượn đang thu hồi (chặn nếu đã có phiếu trả, gia hạn hoặc phiếu phạt liên kết)
+
     public function forceDeleteBorrow(int $id): bool
     {
         $this->db->transBegin();
@@ -906,6 +906,22 @@ class BorrowModel extends Model
 
             $returnCounts = $this->countAllReturnsByBorrow($id);
             if ($returnCounts['total'] > 0) {
+                $this->db->transRollback();
+                return false;
+            }
+
+            if (
+                $this->db->tableExists('gia_han_phieu_muon')
+                && $this->db->table('gia_han_phieu_muon')->where('phieu_muon_id', $id)->countAllResults() > 0
+            ) {
+                $this->db->transRollback();
+                return false;
+            }
+
+            if (
+                $this->db->tableExists('phieu_phat')
+                && $this->db->table('phieu_phat')->where('phieu_muon_id', $id)->countAllResults() > 0
+            ) {
                 $this->db->transRollback();
                 return false;
             }
