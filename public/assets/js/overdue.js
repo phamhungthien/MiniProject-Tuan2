@@ -423,7 +423,13 @@
             const { borrow, books, renewals, fines, return_info } = payload.data;
 
             byId('detail_ma_pm').textContent    = borrow.ma_pm_hien_thi;
-            byId('detail_status').textContent   = borrow.trang_thai;
+            const statusEl = byId('detail_status');
+            statusEl.textContent = borrow.trang_thai;
+            statusEl.className = 'badge ' + (
+                borrow.trang_thai === 'Đã trả'
+                    ? 'bg-success'
+                    : (borrow.trang_thai === 'Đang mượn' ? 'bg-primary' : 'bg-danger')
+            );
             byId('detail_borrower').textContent = borrow.ho_ten_nguoi_muon || '-';
             byId('detail_phone').textContent    = borrow.so_dien_thoai_nguoi_muon || '-';
             byId('detail_dates').textContent    = `${formatDateVn(borrow.ngay_muon)} → Hạn: ${formatDateVn(borrow.han_tra)}`

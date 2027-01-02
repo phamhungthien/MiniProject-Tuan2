@@ -46,9 +46,49 @@
         return dt.getFullYear() === y && dt.getMonth() === (m - 1) && dt.getDate() === d;
     }
 
-    function getDueMeta(hasHanTra, isLate) {
+    function diffDaysYmd(fromStr, toStr) {
+        const fromYmd = String(fromStr || '').slice(0, 10);
+        const toYmd   = String(toStr || '').slice(0, 10);
+        if (!isValidDateStr(fromYmd) || !isValidDateStr(toYmd)) return 0;
+        const [fy, fm, fd] = fromYmd.split('-').map(Number);
+        const [ty, tm, td] = toYmd.split('-').map(Number);
+        return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86400000);
+    }
+
+    function getDueMeta(row = {}) {
+        const hasHanTra      = (row.has_han_tra === true || parseInt(row.has_han_tra ?? 0, 10) === 1);
+        const isLate         = (row.is_late === true || parseInt(row.is_late ?? 0, 10) === 1);
+        const ngayTra        = String(row.ngay_tra || '').slice(0, 10);
+        const hanTra         = String(row.han_tra || '').slice(0, 10);
+        const hanTraGoc      = String(row.han_tra_goc || '').slice(0, 10);
+        const phatQuaHanNgay = parseInt(row.phat_qua_han_ngay ?? 0, 10) || 0;
+
+        if (isLate || (hanTra !== '' && ngayTra !== '' && ngayTra > hanTra)) {
+            const days = diffDaysYmd(hanTra, ngayTra);
+            return {
+                text: days > 0 ? `Trễ ${days} ngày` : 'Trả trễ hạn',
+                cls: 'bg-danger',
+            };
+        }
+
+        if (phatQuaHanNgay > 0) {
+            return {
+                text: `Trễ ${phatQuaHanNgay} ngày (đã lập phạt)`,
+                cls: 'bg-warning text-dark',
+            };
+        }
+
+        if (hanTraGoc !== '' && ngayTra !== '' && ngayTra > hanTraGoc) {
+            const days = diffDaysYmd(hanTraGoc, ngayTra);
+            if (days > 0) {
+                return {
+                    text: `Trễ ${days} ngày (đã gia hạn)`,
+                    cls: 'bg-warning text-dark',
+                };
+            }
+        }
+
         if (!hasHanTra) return { text: '-', cls: 'bg-secondary' };
-        if (isLate) return { text: 'Trả trễ hạn', cls: 'bg-danger' };
         return { text: 'Đúng hạn', cls: 'bg-success' };
     }
 
@@ -551,6 +591,8 @@
         const pmText     = optPm?.textContent?.trim().replace(/\s+/g, ' ') || '-';
         const ngayTraRaw = byId('card_ngay_tra')?.value.trim() || '';
         const hanTraRaw  = optPm?.dataset?.hanTra || '';
+        const hanTraGocRaw  = optPm?.dataset?.hanTraGoc || '';
+        const phatQuaHanVal = parseInt(optPm?.dataset?.phatQuaHanNgay || '0', 10) || 0;
 
         const rows         = document.querySelectorAll('#bookDetailBody tr[data-qty]');
         let totalQty       = 0;
@@ -598,7 +640,14 @@
         byId('modal_save_ngay_tra').textContent     = formatDateVN(ngayTraRaw);
         byId('modal_save_so_sach').textContent      = bookSummary;
 
-        const dueMeta = getDueMeta(hanTraRaw !== '', hanTraRaw !== '' && ngayTraRaw > hanTraRaw);
+        const dueMeta = getDueMeta({
+            has_han_tra: hanTraRaw !== '' ? 1 : 0,
+            is_late: (hanTraRaw !== '' && ngayTraRaw !== '' && ngayTraRaw > hanTraRaw) ? 1 : 0,
+            ngay_tra: ngayTraRaw,
+            han_tra: hanTraRaw,
+            han_tra_goc: hanTraGocRaw,
+            phat_qua_han_ngay: phatQuaHanVal,
+        });
         const dueEl   = byId('modal_save_tinh_trang_han');
         dueEl.textContent = dueMeta.text;
         dueEl.className   = 'badge ' + dueMeta.cls;
@@ -618,7 +667,7 @@
         const details     = Array.isArray(item.chi_tiet) ? item.chi_tiet : [];
         const deductCount = getReturnDeductCount(details);
         const bookQty     = parseInt(item.tong_sach_tra ?? 0, 10);
-        const dueMeta     = getDueMeta(parseInt(item.has_han_tra ?? 0, 10) === 1, parseInt(item.is_late ?? 0, 10) === 1);
+        const dueMeta = getDueMeta(item);
 
         byId('modal_del_ma_phieu_tra').textContent = code;
         byId('modal_del_phieu_muon').textContent   = pmCode;
@@ -683,7 +732,7 @@
             const sdtHtml      = pt.so_dien_thoai_nguoi_muon
                 ? esc(pt.so_dien_thoai_nguoi_muon)
                 : '<span class="text-muted">-</span>';
-            const dueMeta      = getDueMeta(parseInt(pt.has_han_tra ?? 0, 10) === 1, parseInt(pt.is_late ?? 0, 10) === 1);
+            const dueMeta      = getDueMeta(pt);
 
             return `
                 <tr>
